@@ -2,647 +2,370 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Coin Index Pro</title>
-  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700&display=swap" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#15120d">
+  <title>האוצר שלי | אוסף מטבעות</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Heebo', sans-serif; background: #f0f2f5; color: #1a1a1a; }
-
-    /* Header */
-    .header { background: white; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; position: sticky; top: 0; z-index: 100; }
-    .header-title { font-size: 1.15em; font-weight: 700; }
-    .header-stats { font-size: 0.78em; color: #888; }
-
-    /* Toolbar */
-    .toolbar { background: white; padding: 10px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #eee; }
-
-    /* Search */
-    .search-box { flex: 1; display: flex; align-items: center; gap: 6px; background: #f5f5f5; border-radius: 20px; padding: 7px 12px; }
-    .search-box input { border: none; background: none; font-family: inherit; font-size: 0.85em; width: 100%; outline: none; color: #333; }
-    .search-icon { color: #aaa; font-size: 0.9em; }
-
-    /* Filter button */
-    .filter-btn { background: white; border: 1.5px solid #e0e0e0; border-radius: 20px; padding: 7px 12px; font-size: 0.82em; font-weight: 600; cursor: pointer; font-family: inherit; color: #555; display: flex; align-items: center; gap: 5px; white-space: nowrap; transition: all 0.15s; }
-    .filter-btn.has-filters { background: #2e7d32; color: white; border-color: #2e7d32; }
-
-    /* Active filters row */
-    .active-filters { display: none; background: white; padding: 8px 16px; gap: 6px; overflow-x: auto; border-bottom: 1px solid #eee; }
-    .active-filters.show { display: flex; }
-    .active-filters::-webkit-scrollbar { display: none; }
-    .filter-tag { display: flex; align-items: center; gap: 4px; background: #e8f5e9; color: #2e7d32; border-radius: 16px; padding: 4px 10px; font-size: 0.78em; font-weight: 600; white-space: nowrap; }
-    .filter-tag button { background: none; border: none; color: #2e7d32; cursor: pointer; font-size: 0.9em; padding: 0; line-height: 1; }
-
-    /* Cols control */
-    .cols-control { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-    .cols-btn { width: 26px; height: 26px; border-radius: 6px; border: 1.5px solid #ddd; background: white; cursor: pointer; font-size: 0.9em; font-weight: 700; color: #555; }
-    .cols-num { font-size: 0.85em; font-weight: 700; min-width: 14px; text-align: center; }
-
-    /* Filter Panel */
-    .panel-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 300; display: none; }
-    .panel-overlay.open { display: block; }
-    .filter-panel { position: fixed; top: 0; left: 0; bottom: 0; width: 280px; background: white; z-index: 301; transform: translateX(-100%); transition: transform 0.25s ease; overflow-y: auto; }
-    .filter-panel.open { transform: translateX(0); }
-    .panel-head { padding: 16px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
-    .panel-head h3 { font-size: 1em; font-weight: 700; }
-    .panel-close { background: #f0f0f0; border: none; border-radius: 50%; width: 28px; height: 28px; cursor: pointer; font-size: 1em; }
-    .panel-section { padding: 14px 16px; border-bottom: 1px solid #f5f5f5; }
-    .panel-section h4 { font-size: 0.8em; font-weight: 700; color: #888; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
-    
-    /* Country chips in panel */
-    .country-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .p-chip { padding: 5px 10px; border-radius: 16px; border: 1.5px solid #e0e0e0; background: white; font-size: 0.78em; font-weight: 600; cursor: pointer; font-family: inherit; color: #555; transition: all 0.15s; }
-    .p-chip.active { background: #2e7d32; color: white; border-color: #2e7d32; }
-
-    /* Material chips with colors */
-    .material-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-    .m-chip { padding: 5px 10px; border-radius: 16px; border: 2px solid transparent; font-size: 0.78em; font-weight: 700; cursor: pointer; font-family: inherit; transition: all 0.15s; }
-    .m-chip.active { filter: brightness(0.85); }
-
-    /* Range inputs */
-    .range-row { display: flex; gap: 8px; align-items: center; }
-    .range-row input { flex: 1; padding: 8px 10px; border: 1.5px solid #e0e0e0; border-radius: 8px; font-size: 0.85em; font-family: inherit; text-align: center; }
-    .range-row input:focus { outline: none; border-color: #4caf50; }
-    .range-sep { color: #aaa; font-size: 0.8em; }
-
-    /* Reset button in panel */
-    .reset-btn { width: 100%; padding: 11px; border: 1.5px solid #e0e0e0; border-radius: 10px; background: white; font-family: inherit; font-size: 0.88em; font-weight: 700; cursor: pointer; color: #888; margin: 14px 16px; width: calc(100% - 32px); }
-    .reset-btn:active { background: #f5f5f5; }
-
-    /* Grid */
-    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 12px; }
-
-    /* Cards */
-    .coin-card { background: white; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,0.07); min-width: 0; width: 100%; }
-    .coin-imgs { width: 100%; aspect-ratio: 1/1; overflow-x: auto; display: flex; scroll-snap-type: x mandatory; background: #f5f5f5; position: relative; min-height: 0; }
-    .coin-imgs::-webkit-scrollbar { display: none; }
-    .coin-img-slide { flex: 0 0 100%; scroll-snap-align: start; }
-    .coin-img-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .coin-no-img { width: 100%; aspect-ratio: 1/1; background: linear-gradient(135deg, #f5f5f5, #e8e8e8); display: flex; align-items: center; justify-content: center; font-size: 2.5em; }
-    .comments-badge { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.6); color: white; border-radius: 12px; padding: 3px 8px; font-size: 0.7em; font-weight: 700; }
-    .coin-body { padding: 8px 10px 6px; }
-    .coin-row1 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; gap: 4px; }
-    .coin-name { font-weight: 700; font-size: 0.88em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
-    .coin-price { color: #2e7d32; font-weight: 700; font-size: 0.88em; flex-shrink: 0; }
-    .tags { display: flex; flex-wrap: wrap; gap: 3px; }
-    .tag { padding: 2px 7px; border-radius: 10px; font-size: 0.68em; font-weight: 600; }
-    .tag-c { background: #e8f5e9; color: #2e7d32; }
-    .tag-m { font-size: 0.68em; font-weight: 700; padding: 2px 7px; border-radius: 10px; }
-    .tag-y { background: #fce4ec; color: #c62828; }
-    .card-actions { padding: 6px 10px; border-top: 1px solid #f0f0f0; display: flex; justify-content: space-between; }
-    .card-btn { font-size: 0.78em; color: #aaa; cursor: pointer; background: none; border: none; font-family: inherit; padding: 2px 0; }
-
-    /* Add card */
-    .add-card { background: #f9fef9; border: 2px dashed #a5d6a7; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; min-height: 80px; padding: 20px 0; }
-    .add-card:active { background: #e8f5e9; }
-
-    /* Modal */
-    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; display: none; align-items: flex-end; }
-    .overlay.open { display: flex; }
-    .modal { background: white; border-radius: 22px 22px 0 0; width: 100%; max-height: 92vh; overflow-y: auto; }
-    .modal-handle { width: 36px; height: 4px; background: #ddd; border-radius: 2px; margin: 12px auto 0; }
-    .modal-head { padding: 14px 18px 10px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f0f0f0; }
-    .modal-title { font-size: 1em; font-weight: 700; }
-    .modal-close { background: #f0f0f0; border: none; border-radius: 50%; width: 28px; height: 28px; font-size: 1em; cursor: pointer; }
-    .modal-body { padding: 14px 18px 30px; }
-
-    .fg { margin-bottom: 13px; }
-    .fg label { display: block; font-size: 0.8em; font-weight: 700; color: #555; margin-bottom: 5px; }
-    .fg input, .fg select { width: 100%; padding: 11px 14px; border: 1.5px solid #e0e0e0; border-radius: 10px; font-size: 0.95em; font-family: inherit; background: #fafafa; }
-    .fg input:focus, .fg select:focus { outline: none; border-color: #4caf50; background: white; }
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 13px; }
-
-    .ai-section { background: #f8f0ff; border-radius: 12px; padding: 12px; margin-bottom: 14px; border: 1px solid #e1bee7; }
-    .ai-head { font-size: 0.82em; font-weight: 700; color: #7b1fa2; margin-bottom: 10px; }
-    .ai-imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .ai-img-box { border: 1.5px dashed #ce93d8; border-radius: 10px; overflow: hidden; background: white; }
-    .ai-img-preview { width: 100%; aspect-ratio: 1; object-fit: cover; display: none; }
-    .ai-result { font-size: 0.82em; background: white; border-radius: 8px; padding: 8px; margin-top: 8px; border: 1px solid #e1bee7; display: none; }
-
-    .upload-btns { display: flex; gap: 8px; }
-    .upload-btn { flex: 1; background: #f5f5f5; border: 1.5px dashed #ddd; border-radius: 10px; padding: 14px; text-align: center; cursor: pointer; }
-    .upload-btn input { display: none; }
-    .upload-btn-icon { font-size: 1.4em; display: block; margin-bottom: 4px; }
-    .upload-btn-label { font-size: 0.75em; color: #777; font-weight: 600; }
-    .img-preview { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .img-prev-item { position: relative; }
-    .img-prev-item img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; display: block; }
-    .img-prev-del { position: absolute; top: -4px; left: -4px; background: #ef5350; color: white; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 0.65em; cursor: pointer; }
-
-    .comments-section { background: #f9f9f9; border-radius: 12px; padding: 12px; margin-bottom: 13px; }
-    .comments-title { font-size: 0.82em; font-weight: 700; color: #555; margin-bottom: 10px; }
-    .comment-item { background: white; border-radius: 8px; padding: 8px 28px 8px 10px; margin-bottom: 6px; font-size: 0.82em; position: relative; }
-    .comment-del { position: absolute; top: 6px; left: 6px; background: none; border: none; color: #ccc; cursor: pointer; }
-    .comment-input-row { display: flex; gap: 8px; margin-top: 8px; }
-    .comment-input-row input { flex: 1; padding: 8px 12px; border: 1.5px solid #e0e0e0; border-radius: 20px; font-size: 0.85em; font-family: inherit; }
-    .comment-input-row input:focus { outline: none; border-color: #4caf50; }
-    .comment-send { background: #4caf50; color: white; border: none; border-radius: 20px; padding: 8px 14px; font-size: 0.85em; cursor: pointer; font-weight: 700; }
-
-    .btn { width: 100%; padding: 13px; border: none; border-radius: 12px; font-size: 0.95em; font-weight: 700; cursor: pointer; font-family: inherit; margin-top: 8px; }
-    .btn-green { background: #43a047; color: white; }
-    .btn-purple { background: #8e24aa; color: white; }
-    .btn-red { background: #e53935; color: white; }
-    .btn-gray { background: #f0f0f0; color: #444; }
-    .btn:active { opacity: 0.8; }
-    .btn:disabled { opacity: 0.5; }
-    .divider { height: 1px; background: #f0f0f0; margin: 14px 0; }
-
-    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 10px 22px; border-radius: 22px; font-size: 0.85em; z-index: 999; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
-    .toast.show { opacity: 1; }
-    .loading { text-align: center; padding: 48px 0; color: #aaa; grid-column: 1/-1; }
-    .spin { display: inline-block; width: 28px; height: 28px; border: 3px solid #eee; border-top-color: #4caf50; border-radius: 50%; animation: spin 0.7s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .no-results { grid-column: 1/-1; text-align: center; padding: 40px; color: #aaa; font-size: 0.9em; }
+    :root {
+      --ink:#1b1711; --muted:#756d61; --paper:#f7f3eb; --card:#fffdf9;
+      --gold:#bd8731; --gold2:#e4bd69; --green:#2e6b4c; --red:#b34842;
+      --line:rgba(75,57,29,.12); --shadow:0 18px 45px rgba(56,40,14,.12);
+      --ease:cubic-bezier(.22,.8,.3,1);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html{scroll-behavior:smooth}
+    body{min-height:100vh;font-family:'Heebo',sans-serif;background:
+      radial-gradient(circle at 8% 0%,rgba(228,189,105,.18),transparent 32%),
+      linear-gradient(180deg,#f9f6f0 0,#f3eee5 100%);color:var(--ink);overflow-x:hidden}
+    body.locked{overflow:hidden}
+    button,input,select{font:inherit}
+    button{color:inherit}
+    .app-shell{max-width:1500px;margin:auto;min-height:100vh}
+    .topbar{position:sticky;top:0;z-index:100;padding:14px clamp(14px,3vw,34px);display:flex;
+      align-items:center;justify-content:space-between;gap:16px;background:rgba(249,246,240,.9);
+      backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:11px;min-width:0}
+    .brand-mark{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+      background:linear-gradient(145deg,var(--gold2),#9c681f);box-shadow:inset 0 0 0 2px rgba(255,255,255,.42),0 6px 18px rgba(135,87,19,.25);
+      font-size:22px;animation:coinFloat 3.4s ease-in-out infinite}
+    .brand h1{font-size:clamp(17px,2.2vw,23px);line-height:1.05}
+    .brand small{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-top:3px}
+    .stats{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+    .stat{background:rgba(255,255,255,.72);border:1px solid var(--line);border-radius:14px;padding:7px 11px;min-width:86px}
+    .stat-label{display:block;color:var(--muted);font-size:10px}
+    .stat-value{display:block;font-size:14px;font-weight:800}
+    .hero{padding:clamp(28px,6vw,64px) clamp(16px,4vw,48px) 22px;display:grid;grid-template-columns:1.3fr .7fr;gap:24px;align-items:end}
+    .eyebrow{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.08em;margin-bottom:8px}
+    .hero h2{font-size:clamp(30px,5vw,64px);line-height:1.02;letter-spacing:-.035em;max-width:800px}
+    .hero p{color:var(--muted);font-size:clamp(14px,1.5vw,17px);margin-top:12px;max-width:620px}
+    .hero-orbit{height:120px;position:relative;overflow:hidden}
+    .orbit-coin{position:absolute;width:82px;height:82px;border-radius:50%;right:48%;top:10px;
+      background:radial-gradient(circle at 35% 30%,#f6d88b,#b07927 62%,#75501c);
+      border:5px double rgba(255,255,255,.5);box-shadow:0 22px 35px rgba(84,55,15,.22);
+      display:grid;place-items:center;color:#714a13;font-weight:800;font-size:25px;animation:orbitCoin 6s ease-in-out infinite}
+    .orbit-line{position:absolute;width:220px;height:72px;border:1px dashed rgba(161,113,40,.35);border-radius:50%;right:18%;top:35px;transform:rotate(-10deg)}
+    .toolbar-wrap{position:sticky;top:71px;z-index:90;padding:0 clamp(12px,3vw,34px) 12px}
+    .toolbar{display:flex;gap:9px;align-items:center;padding:10px;background:rgba(255,253,249,.92);
+      backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 30px rgba(56,40,14,.08)}
+    .search{flex:1;min-width:140px;display:flex;align-items:center;gap:8px;background:#f3eee6;border-radius:13px;padding:9px 12px}
+    .search input{border:0;outline:0;background:transparent;width:100%;color:var(--ink);font-size:14px}
+    .tool-btn,.sort-select{height:40px;border:1px solid var(--line);background:#fffdf9;border-radius:12px;padding:0 13px;font-weight:700;font-size:13px;cursor:pointer;transition:.22s var(--ease);white-space:nowrap}
+    .tool-btn:hover{transform:translateY(-2px);border-color:rgba(189,135,49,.45)}
+    .tool-btn.active{background:var(--ink);color:white}
+    .view-toggle{display:flex;border:1px solid var(--line);padding:3px;border-radius:12px;background:#fff}
+    .view-btn{border:0;background:transparent;width:34px;height:32px;border-radius:9px;cursor:pointer}
+    .view-btn.active{background:#eee6d8;color:#93651f}
+    .active-filters{display:none;gap:6px;overflow:auto;padding:0 clamp(16px,4vw,48px) 12px;scrollbar-width:none}
+    .active-filters.show{display:flex;animation:fadeUp .3s var(--ease)}
+    .filter-tag{white-space:nowrap;border-radius:99px;padding:6px 10px;background:#e9f2ec;color:var(--green);font-size:11px;font-weight:700}
+    .filter-tag button{border:0;background:none;margin-right:5px;cursor:pointer}
+    .results-head{padding:12px clamp(16px,4vw,48px);display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.6vw,20px);padding:8px clamp(12px,3vw,40px) 110px}
+    .grid.list{grid-template-columns:1fr;max-width:1000px;margin:auto}
+    .coin-card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;
+      box-shadow:0 7px 24px rgba(57,41,17,.07);transition:transform .3s var(--ease),box-shadow .3s var(--ease);
+      animation:cardIn .5s var(--ease) both;cursor:pointer}
+    .coin-card:hover{transform:translateY(-6px);box-shadow:var(--shadow)}
+    .coin-media{position:relative;aspect-ratio:1/1;overflow:hidden;background:#ece6dc}
+    .coin-media img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s var(--ease)}
+    .coin-card:hover .coin-media img{transform:scale(1.045)}
+    .coin-placeholder{width:100%;height:100%;display:grid;place-items:center;font-size:50px;
+      background:radial-gradient(circle,#faf2dd,#e4d5b7)}
+    .favorite{position:absolute;top:10px;left:10px;width:37px;height:37px;border:1px solid rgba(255,255,255,.5);
+      border-radius:50%;background:rgba(27,23,17,.52);backdrop-filter:blur(8px);color:white;font-size:18px;cursor:pointer;z-index:2;transition:.25s var(--ease)}
+    .favorite:hover{transform:scale(1.12)} .favorite.on{background:#b74e48;color:#fff}
+    .photo-count{position:absolute;bottom:10px;right:10px;background:rgba(26,22,16,.65);color:white;padding:4px 8px;border-radius:99px;font-size:10px}
+    .coin-info{padding:13px 14px 10px}
+    .coin-title-row{display:flex;align-items:start;justify-content:space-between;gap:8px}
+    .coin-name{font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .coin-price{color:var(--green);font-size:15px;font-weight:800;white-space:nowrap}
+    .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+    .tag{padding:4px 8px;border-radius:99px;font-size:10px;font-weight:700;background:#f0ebe3;color:#665e52}
+    .tag.material{background:#e9edf1;color:#4b5661}.tag.year{background:#f7e9ea;color:#9c494d}
+    .card-actions{display:flex;border-top:1px solid var(--line);padding:7px 10px;gap:5px}
+    .card-btn{flex:1;border:0;background:transparent;padding:7px;border-radius:9px;color:var(--muted);font-size:11px;font-weight:700;cursor:pointer}
+    .card-btn:hover{background:#f3eee6;color:var(--ink)}
+    .list .coin-card{display:grid;grid-template-columns:150px 1fr auto;min-height:150px}
+    .list .coin-media{aspect-ratio:auto;height:100%}.list .coin-info{align-self:center;padding:20px}
+    .list .card-actions{border-top:0;border-right:1px solid var(--line);flex-direction:column;justify-content:center;width:100px}
+    .add-card{border:2px dashed rgba(189,135,49,.42);border-radius:20px;min-height:230px;display:grid;place-items:center;text-align:center;
+      color:#986b27;background:rgba(255,252,244,.5);cursor:pointer;transition:.3s var(--ease)}
+    .add-card:hover{transform:translateY(-5px);background:#fff9eb;border-color:var(--gold)}
+    .add-plus{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;margin:auto auto 10px;background:#f4e6c6;font-size:28px;transition:.35s var(--ease)}
+    .add-card:hover .add-plus{transform:rotate(90deg) scale(1.08)}
+    .empty{grid-column:1/-1;text-align:center;padding:70px 20px;color:var(--muted)}
+    .fab{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));z-index:80;
+      border:0;border-radius:18px;background:linear-gradient(145deg,#d7a64e,#9d681e);color:white;padding:13px 18px;
+      box-shadow:0 16px 32px rgba(125,80,15,.3);font-weight:800;cursor:pointer;transition:.25s var(--ease)}
+    .fab:hover{transform:translateY(-4px) scale(1.03)}
+    .overlay,.panel-overlay,.detail-overlay{position:fixed;inset:0;background:rgba(23,19,13,.58);backdrop-filter:blur(7px);z-index:300;
+      opacity:0;visibility:hidden;transition:opacity .3s var(--ease),visibility .3s}
+    .overlay,.detail-overlay{display:flex;align-items:flex-end;justify-content:center}
+    .overlay.open,.panel-overlay.open,.detail-overlay.open{opacity:1;visibility:visible}
+    .modal{width:min(680px,100%);max-height:92vh;overflow:auto;background:var(--card);border-radius:26px 26px 0 0;
+      transform:translateY(105%);transition:transform .42s var(--ease);box-shadow:0 -20px 60px rgba(0,0,0,.2)}
+    .overlay.open .modal{transform:translateY(0)}
+    .overlay.closing .modal{transform:translateY(105%) scale(.98)}
+    .modal-handle{width:42px;height:4px;border-radius:4px;background:#d9d1c5;margin:11px auto}
+    .modal-head{position:sticky;top:0;z-index:3;background:rgba(255,253,249,.94);backdrop-filter:blur(12px);
+      padding:12px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+    .modal-title{font-weight:800}.icon-btn{width:34px;height:34px;border:0;border-radius:50%;background:#efe9df;cursor:pointer;transition:.25s}
+    .icon-btn:hover{transform:rotate(90deg)}
+    .modal-body{padding:15px 18px 32px}
+    .fg{margin-bottom:12px}.fg label{display:block;font-size:11px;font-weight:800;color:var(--muted);margin-bottom:5px}
+    .fg input,.fg select{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:12px;background:#f8f4ed;outline:0}
+    .fg input:focus,.fg select:focus{border-color:var(--gold);background:white;box-shadow:0 0 0 3px rgba(189,135,49,.1)}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .ai-section{background:linear-gradient(135deg,#f6effa,#fbf8fc);border:1px solid #e6d8ed;border-radius:16px;padding:13px;margin-bottom:14px}
+    .ai-head{font-size:12px;font-weight:800;color:#70427d;margin-bottom:10px}
+    .ai-imgs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .ai-img-box{border:1px dashed #c9acd3;border-radius:12px;padding:9px;text-align:center;background:white}
+    .ai-img-preview{display:none;width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;margin-bottom:6px}
+    .mini-upload{display:inline-block;background:#f2e9f5;border-radius:8px;padding:6px 8px;font-size:10px;font-weight:700;color:#70427d;cursor:pointer;margin:2px}
+    .mini-upload input,.upload-btn input{display:none}.ai-result{display:none;background:white;border-radius:10px;padding:9px;margin-top:8px;font-size:11px}
+    .upload-btns{display:flex;gap:8px}.upload-btn{flex:1;border:1px dashed #cfc3af;border-radius:12px;padding:12px;text-align:center;cursor:pointer;background:#faf7f1}
+    .img-preview{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.img-prev-item{position:relative}
+    .img-prev-item img{width:62px;height:62px;object-fit:cover;border-radius:10px}.img-prev-del{position:absolute;top:-5px;left:-5px;border:0;border-radius:50%;width:19px;height:19px;background:var(--red);color:#fff}
+    .comments-section{background:#f5f1ea;border-radius:14px;padding:12px;margin-top:12px}.comments-title{font-size:12px;font-weight:800;margin-bottom:8px}
+    .comment-item{position:relative;background:white;border-radius:9px;padding:8px 28px 8px 9px;margin-bottom:6px;font-size:11px}.comment-del{position:absolute;left:7px;border:0;background:none;color:#aaa}
+    .comment-input-row{display:flex;gap:6px}.comment-input-row input{flex:1;border:1px solid var(--line);border-radius:99px;padding:8px 11px}.comment-send{border:0;border-radius:99px;background:var(--green);color:#fff;padding:0 13px}
+    .btn{width:100%;border:0;border-radius:13px;padding:12px;margin-top:8px;font-weight:800;cursor:pointer;transition:.22s var(--ease)}
+    .btn:hover{transform:translateY(-2px)}.btn:disabled{opacity:.55}.btn-green{background:var(--green);color:white}.btn-purple{background:#765083;color:white}.btn-red{background:#f4e4e2;color:var(--red)}.btn-gray{background:#eee8de}
+    .filter-panel{position:fixed;z-index:302;top:0;bottom:0;left:0;width:min(360px,90vw);background:var(--card);overflow:auto;
+      transform:translateX(-105%);transition:transform .42s var(--ease);box-shadow:20px 0 60px rgba(0,0,0,.18)}
+    .filter-panel.open{transform:translateX(0)}
+    .panel-head{position:sticky;top:0;background:var(--card);z-index:2;display:flex;justify-content:space-between;align-items:center;padding:18px;border-bottom:1px solid var(--line)}
+    .panel-section{padding:15px 18px;border-bottom:1px solid var(--line)}.panel-section h4{font-size:11px;color:var(--muted);margin-bottom:9px}
+    .country-chips,.material-chips{display:flex;flex-wrap:wrap;gap:6px}.p-chip,.m-chip{border:1px solid var(--line);border-radius:99px;padding:6px 9px;background:white;font-size:10px;font-weight:700;cursor:pointer}
+    .p-chip.active,.m-chip.active{background:var(--ink)!important;color:white!important;border-color:var(--ink)!important}
+    .range-row{display:flex;gap:7px;align-items:center}.range-row input{width:50%;border:1px solid var(--line);border-radius:10px;padding:9px;outline:0}
+    .reset-btn{width:calc(100% - 36px);margin:15px 18px;border:1px solid var(--line);border-radius:12px;padding:11px;background:white;font-weight:700;cursor:pointer}
+    .detail-sheet{width:min(820px,100%);max-height:94vh;overflow:auto;background:var(--card);border-radius:28px 28px 0 0;
+      transform:translateY(105%);transition:transform .45s var(--ease)}
+    .detail-overlay.open .detail-sheet{transform:translateY(0)}
+    .detail-grid{display:grid;grid-template-columns:1.05fr .95fr;min-height:420px}.detail-gallery{background:#e9e2d7;position:relative;overflow:hidden}
+    .detail-gallery img{width:100%;height:100%;object-fit:cover;display:block}.detail-content{padding:28px}.detail-content h3{font-size:28px;line-height:1.1}
+    .detail-price{font-size:25px;font-weight:800;color:var(--green);margin:14px 0}.detail-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .meta-box{background:#f5f0e8;border-radius:12px;padding:10px}.meta-box small{display:block;color:var(--muted);font-size:10px}.meta-box b{font-size:13px}
+    .detail-actions{display:flex;gap:8px;margin-top:20px}.detail-actions .btn{margin:0}
+    .detail-close{position:absolute;top:13px;left:13px;z-index:2}
+    .toast{position:fixed;z-index:999;left:50%;bottom:25px;transform:translate(-50%,30px);background:#201c16;color:white;border-radius:99px;padding:11px 18px;
+      font-size:12px;opacity:0;pointer-events:none;transition:.3s var(--ease)}.toast.show{opacity:1;transform:translate(-50%,0)}
+    .loading-screen{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:#f7f3eb;transition:opacity .55s var(--ease),visibility .55s}
+    .loading-screen.done{opacity:0;visibility:hidden}.loader{text-align:center}.loader-coin{width:74px;height:74px;margin:auto;border-radius:50%;
+      background:radial-gradient(circle at 35% 30%,#f8df97,#b47c28 62%,#74501d);border:6px double rgba(255,255,255,.5);
+      display:grid;place-items:center;font-size:29px;animation:flipCoin 1.15s ease-in-out infinite;box-shadow:0 18px 35px rgba(91,60,16,.2)}
+    .loader p{margin-top:16px;font-size:13px;font-weight:700}.loading-dots span{animation:blink 1.2s infinite}.loading-dots span:nth-child(2){animation-delay:.2s}.loading-dots span:nth-child(3){animation-delay:.4s}
+    .skeleton{border-radius:20px;overflow:hidden;background:white;border:1px solid var(--line)}.sk-img{aspect-ratio:1;background:#e8e1d6}.sk-line{height:12px;margin:12px;border-radius:6px;background:#e8e1d6}
+    .shimmer{position:relative;overflow:hidden}.shimmer:after{content:"";position:absolute;inset:0;transform:translateX(100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.25s infinite}
+    @keyframes coinFloat{50%{transform:translateY(-4px) rotate(8deg)}} @keyframes orbitCoin{50%{transform:translate(-35px,8px) rotateY(180deg)}}
+    @keyframes flipCoin{50%{transform:rotateY(180deg) translateY(-7px)}} @keyframes blink{50%{opacity:.2}} @keyframes shimmer{to{transform:translateX(-100%)}}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}} @keyframes cardIn{from{opacity:0;transform:translateY(18px) scale(.98)}}
+    @media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hero{grid-template-columns:1fr}.hero-orbit{display:none}.sort-select{max-width:125px}}
+    @media(max-width:650px){
+      .topbar{padding:10px 12px}.brand-mark{width:37px;height:37px}.brand small{display:none}.stats .stat:first-child{display:none}.stat{min-width:74px;padding:6px 8px}
+      .hero{padding:25px 16px 14px}.hero p{font-size:13px}.toolbar-wrap{top:58px;padding:0 8px 9px}.toolbar{gap:5px;padding:7px;border-radius:16px;flex-wrap:wrap}
+      .search{order:-2;flex-basis:calc(100% - 102px)}.tool-btn{padding:0 10px}.sort-select{order:2;flex:1}.view-toggle{order:2}.grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:7px 8px 100px;gap:8px}
+      .coin-card{border-radius:15px}.coin-info{padding:9px}.coin-name,.coin-price{font-size:12px}.tag{font-size:8px;padding:3px 6px}.card-actions{padding:4px}.card-btn{font-size:9px}
+      .favorite{width:32px;height:32px;font-size:15px}.add-card{min-height:180px}.results-head{padding:8px 12px}.list .coin-card{grid-template-columns:105px 1fr}.list .card-actions{display:none}
+      .detail-grid{grid-template-columns:1fr}.detail-gallery{height:42vh}.detail-content{padding:20px}.detail-content h3{font-size:23px}.row2{grid-template-columns:1fr 1fr}
+    }
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
   </style>
 </head>
 <body>
-
-<div class="header">
-  <div class="header-title">🪙 Coin Index Pro</div>
-  <div class="header-stats" id="stats">טוען...</div>
+<div class="loading-screen" id="loadingScreen" aria-live="polite">
+  <div class="loader"><div class="loader-coin">₪</div><p>פותח את האוצר<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span></p></div>
 </div>
-
-<div class="toolbar">
-  <div class="search-box">
-    <span class="search-icon">🔍</span>
-    <input type="text" id="searchInput" placeholder="חיפוש לפי שם..." oninput="render()">
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">🪙</div><div><h1>האוצר שלי</h1><small>אוסף המטבעות הפרטי</small></div></div>
+    <div class="stats">
+      <div class="stat"><span class="stat-label">מטבעות</span><span class="stat-value" id="coinCount">—</span></div>
+      <div class="stat"><span class="stat-label">שווי האוסף</span><span class="stat-value" id="totalValue">—</span></div>
+    </div>
+  </header>
+  <section class="hero">
+    <div><div class="eyebrow">האוסף האישי שלי</div><h2>כל מטבע מספר סיפור.</h2><p>מקום אחד מסודר לשמור, לגלות ולשתף את המטבעות שאספתי לאורך הדרך.</p></div>
+    <div class="hero-orbit"><div class="orbit-line"></div><div class="orbit-coin">₪</div></div>
+  </section>
+  <div class="toolbar-wrap">
+    <div class="toolbar">
+      <label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="חיפוש לפי שם, מדינה או שנה…" oninput="render()"></label>
+      <button class="tool-btn" id="filterBtn" onclick="openPanel()">☰ סינון</button>
+      <button class="tool-btn" id="favoriteFilter" onclick="toggleFavoriteFilter()">♡ מועדפים</button>
+      <select class="sort-select" id="sortSelect" onchange="render()" aria-label="מיון">
+        <option value="newest">החדש ביותר</option><option value="name">שם א–ת</option>
+        <option value="priceDesc">מחיר: גבוה לנמוך</option><option value="priceAsc">מחיר: נמוך לגבוה</option>
+        <option value="yearDesc">שנה: חדש לישן</option><option value="yearAsc">שנה: ישן לחדש</option>
+      </select>
+      <div class="view-toggle"><button class="view-btn active" id="gridView" onclick="setView('grid')" title="גלריה">▦</button><button class="view-btn" id="listView" onclick="setView('list')" title="רשימה">☷</button></div>
+    </div>
   </div>
-  <button class="filter-btn" id="filterBtn" onclick="openPanel()">
-    <span>⚙️</span> סינון
-  </button>
-  <div class="cols-control">
-    <button class="cols-btn" onclick="changeCols(-1)">−</button>
-    <span class="cols-num" id="colsNum">2</span>
-    <button class="cols-btn" onclick="changeCols(1)">+</button>
-  </div>
+  <div class="active-filters" id="activeFilters"></div>
+  <div class="results-head"><span id="resultCount">טוען את האוסף…</span><span id="collectionInsight"></span></div>
+  <main class="grid" id="grid"></main>
 </div>
+<button class="fab" onclick="openAdd()">＋ הוספת מטבע</button>
 
-<!-- Active filter tags -->
-<div class="active-filters" id="activeFilters"></div>
-
-<!-- Filter Panel -->
 <div class="panel-overlay" id="panelOverlay" onclick="closePanel()"></div>
-<div class="filter-panel" id="filterPanel">
-  <div class="panel-head">
-    <h3>⚙️ סינון</h3>
-    <button class="panel-close" onclick="closePanel()">✕</button>
-  </div>
+<aside class="filter-panel" id="filterPanel">
+  <div class="panel-head"><h3>סינון האוסף</h3><button class="icon-btn" onclick="closePanel()">✕</button></div>
+  <div class="panel-section"><h4>מדינה</h4><div class="country-chips" id="countryChips"></div></div>
+  <div class="panel-section"><h4>חומר</h4><div class="material-chips" id="materialChips"></div></div>
+  <div class="panel-section"><h4>טווח מחיר (₪)</h4><div class="range-row"><input type="number" id="priceMin" placeholder="מינ׳" oninput="filtersChanged()"><span>–</span><input type="number" id="priceMax" placeholder="מקס׳" oninput="filtersChanged()"></div></div>
+  <div class="panel-section"><h4>טווח שנים</h4><div class="range-row"><input type="number" id="yearMin" placeholder="מ־" oninput="filtersChanged()"><span>–</span><input type="number" id="yearMax" placeholder="עד" oninput="filtersChanged()"></div></div>
+  <button class="reset-btn" onclick="resetFilters()">↻ ניקוי כל הסינונים</button>
+</aside>
 
-  <div class="panel-section">
-    <h4>🌍 מדינה</h4>
-    <div class="country-chips" id="countryChips"></div>
-  </div>
-
-  <div class="panel-section">
-    <h4>⚗️ חומר</h4>
-    <div class="material-chips" id="materialChips"></div>
-  </div>
-
-  <div class="panel-section">
-    <h4>💰 טווח מחיר (₪)</h4>
-    <div class="range-row">
-      <input type="number" id="priceMin" placeholder="מינ'" oninput="render()">
-      <span class="range-sep">—</span>
-      <input type="number" id="priceMax" placeholder="מקס'" oninput="render()">
-    </div>
-  </div>
-
-  <div class="panel-section">
-    <h4>📅 טווח שנים</h4>
-    <div class="range-row">
-      <input type="number" id="yearMin" placeholder="מ-" oninput="render()">
-      <span class="range-sep">—</span>
-      <input type="number" id="yearMax" placeholder="עד" oninput="render()">
-    </div>
-  </div>
-
-  <button class="reset-btn" onclick="resetFilters()">🔄 נקה סינון</button>
+<div class="detail-overlay" id="detailOverlay" onclick="detailOverlayClick(event)">
+  <article class="detail-sheet" id="detailSheet"></article>
 </div>
 
-<div class="grid" id="grid">
-  <div class="loading"><div class="spin"></div><br><br>טוען...</div>
-</div>
-
-<!-- Modal -->
 <div class="overlay" id="overlay" onclick="overlayClick(event)">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-head">
-      <span class="modal-title" id="modalTitle">הוספת מטבע</span>
-      <button class="modal-close" onclick="closeModal()">✕</button>
-    </div>
+    <div class="modal-head"><span class="modal-title" id="modalTitle">הוספת מטבע</span><button class="icon-btn" onclick="closeModal()">✕</button></div>
     <div class="modal-body">
-
-      <div class="ai-section" id="aiSection">
-        <div class="ai-head">🤖 זיהוי אוטומטי עם AI</div>
+      <section class="ai-section" id="aiSection">
+        <div class="ai-head">✦ זיהוי אוטומטי בעזרת AI</div>
         <div class="ai-imgs">
-          <div class="ai-img-box">
-            <div style="padding:8px;text-align:center;">
-              <div style="font-size:0.75em;color:#9c27b0;font-weight:700;margin-bottom:6px;">פנים המטבע</div>
-              <img class="ai-img-preview" id="aiFrontPrev">
-              <div style="display:flex;gap:5px;margin-top:6px;">
-                <label style="flex:1;background:#f3e5f5;border-radius:8px;padding:6px;text-align:center;cursor:pointer;font-size:0.72em;color:#9c27b0;font-weight:700;">
-                  <input type="file" id="aiFrontFile" accept="image/*" style="display:none" onchange="aiPreview('front',this)">🖼️ גלריה
-                </label>
-                <label style="flex:1;background:#ede7f6;border-radius:8px;padding:6px;text-align:center;cursor:pointer;font-size:0.72em;color:#7b1fa2;font-weight:700;">
-                  <input type="file" id="aiFrontCam" accept="image/*" capture="environment" style="display:none" onchange="aiPreview('front',this)">📸 צלם
-                </label>
-              </div>
-            </div>
-          </div>
-          <div class="ai-img-box">
-            <div style="padding:8px;text-align:center;">
-              <div style="font-size:0.75em;color:#9c27b0;font-weight:700;margin-bottom:6px;">גב (אופציונלי)</div>
-              <img class="ai-img-preview" id="aiBackPrev">
-              <div style="display:flex;gap:5px;margin-top:6px;">
-                <label style="flex:1;background:#f3e5f5;border-radius:8px;padding:6px;text-align:center;cursor:pointer;font-size:0.72em;color:#9c27b0;font-weight:700;">
-                  <input type="file" id="aiBackFile" accept="image/*" style="display:none" onchange="aiPreview('back',this)">🖼️ גלריה
-                </label>
-                <label style="flex:1;background:#ede7f6;border-radius:8px;padding:6px;text-align:center;cursor:pointer;font-size:0.72em;color:#7b1fa2;font-weight:700;">
-                  <input type="file" id="aiBackCam" accept="image/*" capture="environment" style="display:none" onchange="aiPreview('back',this)">📸 צלם
-                </label>
-              </div>
-            </div>
-          </div>
+          <div class="ai-img-box"><b>פנים המטבע</b><img class="ai-img-preview" id="aiFrontPrev"><div><label class="mini-upload"><input type="file" accept="image/*" onchange="aiPreview('front',this)">גלריה</label><label class="mini-upload"><input type="file" accept="image/*" capture="environment" onchange="aiPreview('front',this)">צילום</label></div></div>
+          <div class="ai-img-box"><b>גב המטבע</b><img class="ai-img-preview" id="aiBackPrev"><div><label class="mini-upload"><input type="file" accept="image/*" onchange="aiPreview('back',this)">גלריה</label><label class="mini-upload"><input type="file" accept="image/*" capture="environment" onchange="aiPreview('back',this)">צילום</label></div></div>
         </div>
-        <button class="btn btn-purple" id="identifyBtn" onclick="identifyCoin()">✨ זהה מטבע</button>
-        <div class="ai-result" id="aiResult"></div>
-      </div>
-
-      <div class="fg"><label>שם המטבע</label><input type="text" id="fName" placeholder="שם..."></div>
-      <div class="row2">
-        <div class="fg" style="margin-bottom:0"><label>מחיר (₪)</label><input type="number" id="fPrice" placeholder="0"></div>
-        <div class="fg" style="margin-bottom:0"><label>שנה</label><input type="text" id="fYear" placeholder="שנה"></div>
-      </div>
-      <div class="row2" style="margin-top:13px">
-        <div class="fg" style="margin-bottom:0">
-          <label>מדינה</label>
-          <select id="fCountry">
-            <option>ישראל</option><option>המנדט הבריטי</option><option>האימפריה העות'מאנית</option>
-            <option>פרס / איראן</option><option>מצרים</option><option>סוריה</option><option>לבנון</option>
-            <option>ירדן</option><option>עיראק</option><option>ערב הסעודית</option><option>תורכיה</option>
-            <option>הודו</option><option>סין</option><option>יפן</option><option>קוריאה</option>
-            <option>בריטניה</option><option>צרפת</option><option>גרמניה</option><option>האימפריה הגרמנית</option>
-            <option>רייך השלישי</option><option>פרוסיה</option><option>אוסטריה</option>
-            <option>האימפריה האוסטרו-הונגרית</option><option>איטליה</option><option>האימפריה הרומית</option>
-            <option>ספרד</option><option>פורטוגל</option><option>הולנד</option><option>שוודיה</option>
-            <option>פולין</option><option>יוון</option><option>רוסיה</option><option>ברית המועצות</option>
-            <option>האימפריה הרוסית</option><option>ארה"ב</option><option>קנדה</option><option>ברזיל</option>
-            <option>דרום אפריקה</option><option>מרוקו</option><option>תוניסיה</option><option>אלג'יריה</option>
-            <option>לוב</option><option>אחר</option>
-          </select>
-        </div>
-        <div class="fg" style="margin-bottom:0">
-          <label>חומר</label>
-          <select id="fMaterial">
-            <option>כסף</option><option>זהב</option><option>נחושת</option>
-            <option>ניקל</option><option>ברונזה</option><option>אלומיניום</option><option>מתכת מעורבת</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="fg" style="margin-top:13px">
-        <label>תמונות</label>
-        <div class="upload-btns">
-          <label class="upload-btn">
-            <input type="file" id="fImages" accept="image/*" multiple onchange="previewImgs(this)">
-            <span class="upload-btn-icon">🖼️</span>
-            <span class="upload-btn-label">גלריה</span>
-          </label>
-          <label class="upload-btn">
-            <input type="file" id="fImagesCam" accept="image/*" capture="environment" onchange="previewImgs(this)">
-            <span class="upload-btn-icon">📸</span>
-            <span class="upload-btn-label">צלם</span>
-          </label>
-        </div>
-        <div class="img-preview" id="imgPreview"></div>
-      </div>
-
-      <div class="divider"></div>
-      <div class="comments-section" id="commentsSection" style="display:none">
-        <div class="comments-title">💬 תגובות</div>
-        <div id="commentsList"></div>
-        <div class="comment-input-row">
-          <input type="text" id="commentInput" placeholder="כתוב תגובה..." onkeydown="if(event.key==='Enter')addComment()">
-          <button class="comment-send" onclick="addComment()">שלח</button>
-        </div>
-      </div>
-
-      <div class="divider"></div>
-      <button class="btn btn-green" id="saveBtn" onclick="saveCoin()">💾 שמור מטבע</button>
-      <button class="btn btn-red" id="deleteBtn" onclick="deleteCoin()" style="display:none">🗑️ מחק מטבע</button>
+        <button class="btn btn-purple" id="identifyBtn" onclick="identifyCoin()">✦ זהה את המטבע</button><div class="ai-result" id="aiResult"></div>
+      </section>
+      <div class="fg"><label>שם המטבע</label><input type="text" id="fName" placeholder="לדוגמה: 5 מיל"></div>
+      <div class="row2"><div class="fg"><label>מחיר משוער (₪)</label><input type="number" id="fPrice" placeholder="0"></div><div class="fg"><label>שנה</label><input type="text" id="fYear" placeholder="1942"></div></div>
+      <div class="row2"><div class="fg"><label>מדינה</label><select id="fCountry"></select></div><div class="fg"><label>חומר</label><select id="fMaterial"></select></div></div>
+      <div class="fg"><label>תמונות</label><div class="upload-btns"><label class="upload-btn"><input type="file" id="fImages" accept="image/*" multiple onchange="previewImgs(this)">▧ גלריה</label><label class="upload-btn"><input type="file" accept="image/*" capture="environment" onchange="previewImgs(this)">◉ צילום</label></div><div class="img-preview" id="imgPreview"></div></div>
+      <section class="comments-section" id="commentsSection" style="display:none"><div class="comments-title">הערות אישיות</div><div id="commentsList"></div><div class="comment-input-row"><input id="commentInput" placeholder="הוספת הערה…" onkeydown="if(event.key==='Enter')addComment()"><button class="comment-send" onclick="addComment()">שלח</button></div></section>
+      <button class="btn btn-green" id="saveBtn" onclick="saveCoin()">שמירת המטבע</button>
+      <button class="btn btn-red" id="deleteBtn" onclick="deleteCoin()" style="display:none">מחיקת המטבע</button>
       <button class="btn btn-gray" onclick="closeModal()">ביטול</button>
     </div>
   </div>
 </div>
-
 <div class="toast" id="toast"></div>
 
 <script>
-const API = 'https://coins-api-qkva.onrender.com';
-let coins=[], cols=2;
-let editId=null, existImgs=[], newFiles=[], aiFront=null, aiBack=null;
-let comments={};
+const API='https://coins-api-qkva.onrender.com';
+const COUNTRIES=['ישראל','המנדט הבריטי',"האימפריה העות'מאנית",'פרס / איראן','מצרים','סוריה','לבנון','ירדן','עיראק','ערב הסעודית','תורכיה','הודו','סין','יפן','קוריאה','בריטניה','צרפת','גרמניה','האימפריה הגרמנית','רייך השלישי','פרוסיה','אוסטריה','האימפריה האוסטרו-הונגרית','איטליה','האימפריה הרומית','ספרד','פורטוגל','הולנד','שוודיה','פולין','יוון','רוסיה','ברית המועצות','האימפריה הרוסית','ארה"ב','קנדה','ברזיל','דרום אפריקה','מרוקו','תוניסיה',"אלג'יריה",'לוב','אחר'];
+const MATERIALS=['כסף','זהב','נחושת','ניקל','ברונזה','אלומיניום','מתכת מעורבת'];
+let coins=[],comments={},favorites=new Set(JSON.parse(localStorage.getItem('coinFavorites')||'[]'));
+let selCountries=new Set(),selMaterials=new Set(),favoriteOnly=false,view=localStorage.getItem('coinView')||'grid';
+let editId=null,existImgs=[],newFiles=[],aiFront=null,aiBack=null,toastTimer;
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch]));
 
-const COUNTRIES = ['ישראל','המנדט הבריטי',"האימפריה העות'מאנית",'פרס / איראן','מצרים','סוריה','לבנון','ירדן','עיראק','ערב הסעודית','תורכיה','הודו','סין','יפן','קוריאה','בריטניה','צרפת','גרמניה','האימפריה הגרמנית','רייך השלישי','פרוסיה','אוסטריה','האימפריה האוסטרו-הונגרית','איטליה','האימפריה הרומית','ספרד','פורטוגל','הולנד','שוודיה','פולין','יוון','רוסיה','ברית המועצות','האימפריה הרוסית','ארה"ב','קנדה','ברזיל','דרום אפריקה','מרוקו','תוניסיה','אלג\'יריה','לוב','אחר'];
-
-const MATERIALS = [
-  {name:'כסף', bg:'#e3e8f0', color:'#37474f'},
-  {name:'זהב', bg:'#fff8e1', color:'#f57f17'},
-  {name:'נחושת', bg:'#fbe9e7', color:'#bf360c'},
-  {name:'ניקל', bg:'#ede7f6', color:'#4527a0'},
-  {name:'ברונזה', bg:'#efebe9', color:'#4e342e'},
-  {name:'אלומיניום', bg:'#e8eaf6', color:'#283593'},
-  {name:'מתכת מעורבת', bg:'#f3e5f5', color:'#6a1b9a'},
-];
-
-let selCountries = new Set();
-let selMaterials = new Set();
-
-function getMaterialStyle(name) {
-  const m = MATERIALS.find(x=>x.name===name);
-  return m ? `background:${m.bg};color:${m.color}` : 'background:#eee;color:#555';
+function init(){
+  $('fCountry').innerHTML=COUNTRIES.map(x=>`<option>${esc(x)}</option>`).join('');
+  $('fMaterial').innerHTML=MATERIALS.map(x=>`<option>${esc(x)}</option>`).join('');
+  $('countryChips').innerHTML=COUNTRIES.map(x=>`<button class="p-chip" data-val="${esc(x)}" onclick="toggleCountry(this)">${esc(x)}</button>`).join('');
+  $('materialChips').innerHTML=MATERIALS.map(x=>`<button class="m-chip" data-val="${esc(x)}" onclick="toggleMaterial(this)">${esc(x)}</button>`).join('');
+  setView(view,false);
+  showSkeletons();
+  load();
 }
-
-function initPanel() {
-  // Country chips
-  const cc = document.getElementById('countryChips');
-  COUNTRIES.forEach(c => {
-    const btn = document.createElement('button');
-    btn.className = 'p-chip';
-    btn.textContent = c;
-    btn.dataset.val = c;
-    btn.onclick = () => {
-      if(selCountries.has(c)) selCountries.delete(c);
-      else selCountries.add(c);
-      btn.classList.toggle('active', selCountries.has(c));
-      updateFilterBtn(); render();
-    };
-    cc.appendChild(btn);
-  });
-  // Material chips
-  const mc = document.getElementById('materialChips');
-  MATERIALS.forEach(m => {
-    const btn = document.createElement('button');
-    btn.className = 'm-chip';
-    btn.textContent = m.name;
-    btn.style.background = m.bg;
-    btn.style.color = m.color;
-    btn.style.borderColor = m.color+'44';
-    btn.onclick = () => {
-      if(selMaterials.has(m.name)) selMaterials.delete(m.name);
-      else selMaterials.add(m.name);
-      btn.classList.toggle('active', selMaterials.has(m.name));
-      updateFilterBtn(); render();
-    };
-    mc.appendChild(btn);
-  });
+function showSkeletons(){
+  $('grid').innerHTML=Array.from({length:8},()=>'<div class="skeleton"><div class="sk-img shimmer"></div><div class="sk-line shimmer"></div><div class="sk-line shimmer" style="width:55%"></div></div>').join('');
 }
-
-function updateFilterBtn() {
-  const count = selCountries.size + selMaterials.size
-    + (document.getElementById('priceMin').value?1:0)
-    + (document.getElementById('priceMax').value?1:0)
-    + (document.getElementById('yearMin').value?1:0)
-    + (document.getElementById('yearMax').value?1:0);
-  const btn = document.getElementById('filterBtn');
-  btn.classList.toggle('has-filters', count>0);
-  btn.innerHTML = count > 0 ? `⚙️ סינון (${count})` : '⚙️ סינון';
-  renderActiveTags();
-}
-
-function renderActiveTags() {
-  const af = document.getElementById('activeFilters');
-  const tags = [];
-  selCountries.forEach(c => tags.push({label: '🌍 '+c, remove: ()=>{selCountries.delete(c); document.querySelector(`.p-chip[data-val="${c}"]`)?.classList.remove('active'); updateFilterBtn(); render();}}));
-  selMaterials.forEach(m => tags.push({label: '⚗️ '+m, remove: ()=>{selMaterials.delete(m); updateFilterBtn(); render();}}));
-  const pMin = document.getElementById('priceMin').value;
-  const pMax = document.getElementById('priceMax').value;
-  if(pMin||pMax) tags.push({label:`💰 ${pMin||'0'}–${pMax||'∞'}`, remove:()=>{document.getElementById('priceMin').value='';document.getElementById('priceMax').value='';updateFilterBtn();render();}});
-  const yMin = document.getElementById('yearMin').value;
-  const yMax = document.getElementById('yearMax').value;
-  if(yMin||yMax) tags.push({label:`📅 ${yMin||''}–${yMax||''}`, remove:()=>{document.getElementById('yearMin').value='';document.getElementById('yearMax').value='';updateFilterBtn();render();}});
-  
-  if(tags.length===0){af.classList.remove('show');return;}
-  af.classList.add('show');
-  af.innerHTML = tags.map((t,i)=>`<div class="filter-tag">${t.label}<button onclick="removetag(${i})">✕</button></div>`).join('');
-  window._filterTags = tags;
-}
-window.removetag = (i) => { window._filterTags[i].remove(); };
-
-function resetFilters() {
-  selCountries.clear(); selMaterials.clear();
-  document.querySelectorAll('.p-chip,.m-chip').forEach(c=>c.classList.remove('active'));
-  document.getElementById('priceMin').value='';
-  document.getElementById('priceMax').value='';
-  document.getElementById('yearMin').value='';
-  document.getElementById('yearMax').value='';
-  document.getElementById('searchInput').value='';
-  updateFilterBtn(); render();
-}
-
-function openPanel() { document.getElementById('filterPanel').classList.add('open'); document.getElementById('panelOverlay').classList.add('open'); }
-function closePanel() { document.getElementById('filterPanel').classList.remove('open'); document.getElementById('panelOverlay').classList.remove('open'); }
-
-function initCols() {
-  cols = window.innerWidth >= 900 ? 4 : window.innerWidth >= 600 ? 3 : 2;
-  document.getElementById('colsNum').textContent = cols;
-  applyGrid();
-}
-function applyGrid() { document.getElementById('grid').style.gridTemplateColumns = `repeat(${cols},1fr)`; }
-function changeCols(d) { cols=Math.max(1,Math.min(6,cols+d)); document.getElementById('colsNum').textContent=cols; applyGrid(); }
-
-async function load() {
-  try {
-    const r = await fetch(`${API}/coins`);
-    coins = await r.json();
-    const saved = localStorage.getItem('coinComments');
-    if(saved) comments = JSON.parse(saved);
-    render();
-  } catch { document.getElementById('grid').innerHTML='<div class="loading">שגיאה בטעינה</div>'; }
-}
-
-function getFiltered() {
-  const search = document.getElementById('searchInput').value.trim().toLowerCase();
-  const pMin = parseFloat(document.getElementById('priceMin').value)||0;
-  const pMax = parseFloat(document.getElementById('priceMax').value)||Infinity;
-  const yMin = parseInt(document.getElementById('yearMin').value)||0;
-  const yMax = parseInt(document.getElementById('yearMax').value)||9999;
-  return coins.filter(c => {
-    if(search && !(c.name||'').toLowerCase().includes(search)) return false;
-    if(selCountries.size && !selCountries.has(c.country)) return false;
-    if(selMaterials.size && !selMaterials.has(c.material)) return false;
-    const price = parseFloat(c.price)||0;
-    if(price < pMin || price > pMax) return false;
-    const year = parseInt(c.year)||0;
-    if(year && (year < yMin || year > yMax)) return false;
-    return true;
-  });
-}
-
-function render() {
-  const list = getFiltered();
-  const total = coins.reduce((s,c)=>s+(parseFloat(c.price)||0),0);
-  document.getElementById('stats').textContent = `${coins.length} מטבעות | ${total.toLocaleString()} ₪`;
-  applyGrid();
-  const grid = document.getElementById('grid');
-  grid.innerHTML = '';
-
-  if(list.length===0 && coins.length>0) {
-    grid.innerHTML='<div class="no-results">😕 לא נמצאו מטבעות תואמים</div>';
+async function load(){
+  const cached=localStorage.getItem('coinCache');
+  if(cached){try{coins=JSON.parse(cached);render();setTimeout(()=>finishLoading(),250)}catch{}}
+  try{
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+    const r=await fetch(`${API}/coins`,{signal:controller.signal});clearTimeout(timer);
+    if(!r.ok)throw new Error('load');
+    coins=await r.json();localStorage.setItem('coinCache',JSON.stringify(coins));
+    comments=JSON.parse(localStorage.getItem('coinComments')||'{}');render();finishLoading();
+  }catch(e){
+    finishLoading();
+    if(!coins.length)$('grid').innerHTML='<div class="empty"><div style="font-size:42px">🪙</div><h3>לא הצלחנו לטעון את האוסף</h3><p>בדוק את החיבור ונסה לרענן את הדף.</p><button class="btn btn-green" style="max-width:180px" onclick="location.reload()">ניסיון נוסף</button></div>';
+    else toast('מוצג המידע השמור. החיבור יתעדכן בהמשך');
   }
-
-  list.forEach(c => {
-    const imgs = (c.images||'').split('|').filter(u=>u.startsWith('http'));
-    const coinComments = comments[String(c.id)]||[];
-    const badge = coinComments.length ? `<div class="comments-badge">💬 ${coinComments.length}</div>` : '';
-    const imgHtml = imgs.length
-      ? `<div class="coin-imgs">${imgs.map(u=>`<div class="coin-img-slide"><img src="${u}" loading="lazy"></div>`).join('')}${badge}</div>`
-      : `<div class="coin-no-img">🪙${badge}</div>`;
-    const mStyle = getMaterialStyle(c.material);
-    const div = document.createElement('div');
-    div.className = 'coin-card';
-    div.innerHTML = `${imgHtml}
-      <div class="coin-body">
-        <div class="coin-row1">
-          <span class="coin-name">${c.name||''}</span>
-          <span class="coin-price">${c.price?c.price+' ₪':''}</span>
-        </div>
-        <div class="tags">
-          <span class="tag tag-c">${c.country||''}</span>
-          <span class="tag tag-m" style="${mStyle}">${c.material||''}</span>
-          <span class="tag tag-y">${c.year||''}</span>
-        </div>
-      </div>
-      <div class="card-actions">
-        <button class="card-btn" onclick="openEdit('${c.id}')">✏️ עריכה</button>
-        <button class="card-btn" onclick="shareCoin('${c.id}')">🔗 שתף</button>
-      </div>`;
-    grid.appendChild(div);
+}
+function finishLoading(){$('loadingScreen').classList.add('done')}
+function getFiltered(){
+  const q=$('searchInput').value.trim().toLowerCase(),pMin=+$('priceMin').value||0,pMax=+$('priceMax').value||Infinity,yMin=parseInt($('yearMin').value)||0,yMax=parseInt($('yearMax').value)||9999;
+  const list=coins.filter(c=>{
+    const hay=`${c.name||''} ${c.country||''} ${c.material||''} ${c.year||''}`.toLowerCase();
+    const year=parseInt(c.year)||0,price=+c.price||0;
+    return (!q||hay.includes(q))&&(!favoriteOnly||favorites.has(String(c.id)))&&(!selCountries.size||selCountries.has(c.country))&&(!selMaterials.size||selMaterials.has(c.material))&&price>=pMin&&price<=pMax&&(!year||(year>=yMin&&year<=yMax));
   });
-
-  const add = document.createElement('div');
-  add.className='add-card'; add.onclick=openAdd;
-  add.innerHTML='<div style="font-size:2em;color:#4caf50">＋</div><div style="font-size:0.78em;color:#4caf50;font-weight:700;margin-top:6px">הוסף מטבע</div>';
-  grid.appendChild(add);
+  const sort=$('sortSelect').value;
+  return list.sort((a,b)=>sort==='name'?String(a.name).localeCompare(String(b.name),'he'):sort==='priceDesc'?(+b.price||0)-(+a.price||0):sort==='priceAsc'?(+a.price||0)-(+b.price||0):sort==='yearDesc'?(parseInt(b.year)||0)-(parseInt(a.year)||0):sort==='yearAsc'?(parseInt(a.year)||0)-(parseInt(b.year)||0):String(b.id).localeCompare(String(a.id)));
 }
-
-function shareCoin(id) {
-  const c=coins.find(x=>String(x.id)===String(id)); if(!c) return;
-  const text=`🪙 ${c.name}\n📅 ${c.year} | 🌍 ${c.country} | ⚗️ ${c.material}\n💰 ${c.price} ₪`;
-  if(navigator.share) navigator.share({title:c.name,text});
-  else navigator.clipboard.writeText(text).then(()=>toast('📋 הועתק!'));
+function render(){
+  const list=getFiltered(),total=coins.reduce((s,c)=>s+(+c.price||0),0);
+  $('coinCount').textContent=coins.length.toLocaleString('he-IL');$('totalValue').textContent=`${total.toLocaleString('he-IL')} ₪`;
+  $('resultCount').textContent=`${list.length} מטבעות בתצוגה`;
+  const countries=new Set(coins.map(c=>c.country).filter(Boolean));$('collectionInsight').textContent=countries.size?`${countries.size} מדינות שונות`:'';
+  renderActiveTags();$('grid').classList.toggle('list',view==='list');
+  if(!list.length){$('grid').innerHTML='<div class="empty"><div style="font-size:45px">⌕</div><h3>לא נמצאו מטבעות</h3><p>נסה לשנות את החיפוש או לנקות את הסינון.</p></div>';return}
+  $('grid').innerHTML=list.map((c,i)=>coinCard(c,i)).join('')+`<div class="add-card" onclick="openAdd()"><div><div class="add-plus">＋</div><b>הוספת מטבע חדש</b></div></div>`;
 }
-
-function saveComments() { localStorage.setItem('coinComments',JSON.stringify(comments)); }
-
-function openAdd() {
-  editId=null;existImgs=[];newFiles=[];aiFront=null;aiBack=null;
-  document.getElementById('modalTitle').textContent='הוספת מטבע חדש';
-  ['fName','fPrice','fYear'].forEach(id=>document.getElementById(id).value='');
-  document.getElementById('fCountry').value='ישראל';
-  document.getElementById('fMaterial').value='כסף';
-  document.getElementById('fImages').value='';
-  document.getElementById('imgPreview').innerHTML='';
-  document.getElementById('aiSection').style.display='';
-  document.getElementById('deleteBtn').style.display='none';
-  document.getElementById('commentsSection').style.display='none';
-  document.getElementById('aiFrontPrev').style.display='none';
-  document.getElementById('aiBackPrev').style.display='none';
-  document.getElementById('aiResult').style.display='none';
-  document.getElementById('overlay').classList.add('open');
+function coinCard(c,i){
+  const imgs=imageList(c),img=imgs[0],fav=favorites.has(String(c.id));
+  return `<article class="coin-card" style="animation-delay:${Math.min(i,12)*35}ms" onclick="openDetail('${esc(c.id)}')">
+    <div class="coin-media">${img?`<img src="${esc(img)}" alt="${esc(c.name)}" loading="lazy" decoding="async">`:'<div class="coin-placeholder">🪙</div>'}
+      <button class="favorite ${fav?'on':''}" onclick="event.stopPropagation();toggleFavorite('${esc(c.id)}',this)" aria-label="מועדף">${fav?'♥':'♡'}</button>${imgs.length>1?`<span class="photo-count">▧ ${imgs.length}</span>`:''}</div>
+    <div class="coin-info"><div class="coin-title-row"><div class="coin-name">${esc(c.name)}</div><div class="coin-price">${c.price?`${esc(c.price)} ₪`:''}</div></div>
+      <div class="tags"><span class="tag">${esc(c.country)}</span><span class="tag material">${esc(c.material)}</span><span class="tag year">${esc(c.year)}</span></div></div>
+    <div class="card-actions"><button class="card-btn" onclick="event.stopPropagation();openEdit('${esc(c.id)}')">✎ עריכה</button><button class="card-btn" onclick="event.stopPropagation();shareCoin('${esc(c.id)}')">↗ שיתוף</button></div>
+  </article>`;
 }
-
-function openEdit(id) {
-  const c=coins.find(x=>String(x.id)===String(id)); if(!c) return;
-  editId=id;existImgs=(c.images||'').split('|').filter(u=>u.startsWith('http'));newFiles=[];aiFront=null;aiBack=null;
-  document.getElementById('modalTitle').textContent='עריכת מטבע';
-  document.getElementById('fName').value=c.name||'';
-  document.getElementById('fPrice').value=c.price||'';
-  document.getElementById('fYear').value=c.year||'';
-  document.getElementById('fCountry').value=c.country||'ישראל';
-  document.getElementById('fMaterial').value=c.material||'כסף';
-  document.getElementById('fImages').value='';
-  document.getElementById('aiSection').style.display='none';
-  document.getElementById('deleteBtn').style.display='';
-  renderPreview(); renderComments(id);
-  document.getElementById('commentsSection').style.display='';
-  document.getElementById('overlay').classList.add('open');
+function imageList(c){return String(c.images||'').split('|').filter(u=>/^https?:\/\//.test(u))}
+function openDetail(id){
+  const c=coins.find(x=>String(x.id)===String(id));if(!c)return;const imgs=imageList(c),img=imgs[0];
+  $('detailSheet').innerHTML=`<div class="detail-grid"><div class="detail-gallery">${img?`<img src="${esc(img)}" alt="${esc(c.name)}">`:'<div class="coin-placeholder">🪙</div>'}<button class="icon-btn detail-close" onclick="closeDetail()">✕</button></div>
+    <div class="detail-content"><div class="eyebrow">פרטי המטבע</div><h3>${esc(c.name)}</h3><div class="detail-price">${c.price?`${esc(c.price)} ₪`:'ללא מחיר'}</div>
+      <div class="detail-meta"><div class="meta-box"><small>מדינה</small><b>${esc(c.country)||'—'}</b></div><div class="meta-box"><small>שנה</small><b>${esc(c.year)||'—'}</b></div><div class="meta-box"><small>חומר</small><b>${esc(c.material)||'—'}</b></div><div class="meta-box"><small>תמונות</small><b>${imgs.length}</b></div></div>
+      <div class="detail-actions"><button class="btn btn-green" onclick="closeDetail();setTimeout(()=>openEdit('${esc(c.id)}'),250)">עריכה</button><button class="btn btn-gray" onclick="shareCoin('${esc(c.id)}')">שיתוף</button></div></div></div>`;
+  $('detailOverlay').classList.add('open');lockBody();
 }
+function closeDetail(){$('detailOverlay').classList.remove('open');unlockBodyLater()}
+function detailOverlayClick(e){if(e.target===$('detailOverlay'))closeDetail()}
+function toggleFavorite(id,btn){id=String(id);favorites.has(id)?favorites.delete(id):favorites.add(id);localStorage.setItem('coinFavorites',JSON.stringify([...favorites]));btn.classList.toggle('on');btn.textContent=favorites.has(id)?'♥':'♡';if(favoriteOnly)render();else{btn.animate([{transform:'scale(.7)'},{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:350})}}
+function toggleFavoriteFilter(){favoriteOnly=!favoriteOnly;$('favoriteFilter').classList.toggle('active',favoriteOnly);render()}
+function setView(next,rerender=true){view=next;localStorage.setItem('coinView',view);$('gridView').classList.toggle('active',view==='grid');$('listView').classList.toggle('active',view==='list');if(rerender)render()}
+function toggleCountry(btn){const v=btn.dataset.val;selCountries.has(v)?selCountries.delete(v):selCountries.add(v);btn.classList.toggle('active');filtersChanged()}
+function toggleMaterial(btn){const v=btn.dataset.val;selMaterials.has(v)?selMaterials.delete(v):selMaterials.add(v);btn.classList.toggle('active');filtersChanged()}
+function filtersChanged(){updateFilterBtn();render()}
+function updateFilterBtn(){const count=selCountries.size+selMaterials.size+['priceMin','priceMax','yearMin','yearMax'].filter(id=>$(id).value).length;$('filterBtn').classList.toggle('active',count>0);$('filterBtn').textContent=count?`☰ סינון (${count})`:'☰ סינון'}
+function renderActiveTags(){const tags=[];selCountries.forEach(v=>tags.push({label:v,fn:`removeCountry('${esc(v)}')`}));selMaterials.forEach(v=>tags.push({label:v,fn:`removeMaterial('${esc(v)}')`}));$('activeFilters').classList.toggle('show',!!tags.length);$('activeFilters').innerHTML=tags.map(t=>`<span class="filter-tag">${esc(t.label)} <button onclick="${t.fn}">✕</button></span>`).join('')}
+function removeCountry(v){selCountries.delete(v);document.querySelector(`.p-chip[data-val="${CSS.escape(v)}"]`)?.classList.remove('active');filtersChanged()}
+function removeMaterial(v){selMaterials.delete(v);document.querySelector(`.m-chip[data-val="${CSS.escape(v)}"]`)?.classList.remove('active');filtersChanged()}
+function resetFilters(){selCountries.clear();selMaterials.clear();['priceMin','priceMax','yearMin','yearMax'].forEach(id=>$(id).value='');document.querySelectorAll('.p-chip,.m-chip').forEach(x=>x.classList.remove('active'));favoriteOnly=false;$('favoriteFilter').classList.remove('active');updateFilterBtn();render();toast('הסינון נוקה')}
+function openPanel(){$('panelOverlay').classList.add('open');$('filterPanel').classList.add('open');lockBody()}
+function closePanel(){$('panelOverlay').classList.remove('open');$('filterPanel').classList.remove('open');unlockBodyLater()}
 
-function renderPreview() {
-  document.getElementById('imgPreview').innerHTML=
-    existImgs.map((u,i)=>`<div class="img-prev-item"><img src="${u}"><button class="img-prev-del" onclick="removeExist(${i})">✕</button></div>`).join('')+
-    newFiles.map((f,i)=>`<div class="img-prev-item"><img src="${URL.createObjectURL(f)}"><button class="img-prev-del" onclick="removeNew(${i})">✕</button></div>`).join('');
-}
-function removeExist(i){existImgs.splice(i,1);renderPreview();}
-function removeNew(i){newFiles.splice(i,1);renderPreview();}
-function previewImgs(input){newFiles=[...newFiles,...Array.from(input.files)];input.value='';renderPreview();}
-
-function renderComments(id) {
-  const list=comments[String(id)]||[];
-  document.getElementById('commentsList').innerHTML=list.map((t,i)=>`<div class="comment-item">${t}<button class="comment-del" onclick="deleteComment('${id}',${i})">✕</button></div>`).join('')||'<div style="font-size:0.8em;color:#bbb;margin-bottom:6px">אין תגובות עדיין</div>';
-  document.getElementById('commentInput').value='';
-}
-function addComment(){const t=document.getElementById('commentInput').value.trim();if(!t||!editId)return;if(!comments[String(editId)])comments[String(editId)]=[];comments[String(editId)].push(t);saveComments();renderComments(editId);render();}
-function deleteComment(id,i){comments[String(id)].splice(i,1);saveComments();renderComments(id);render();}
-
-function aiPreview(side,input){const f=input.files[0];if(!f)return;if(side==='front'){aiFront=f;const img=document.getElementById('aiFrontPrev');img.src=URL.createObjectURL(f);img.style.display='block';}else{aiBack=f;const img=document.getElementById('aiBackPrev');img.src=URL.createObjectURL(f);img.style.display='block';}}
-
-async function identifyCoin(){
-  if(!aiFront){toast('העלה תמונת פנים');return;}
-  const btn=document.getElementById('identifyBtn');btn.textContent='🔍 מזהה...';btn.disabled=true;
-  try{
-    const fd=new FormData();fd.append('front',aiFront);if(aiBack)fd.append('back',aiBack);
-    const r=await fetch(`${API}/identify`,{method:'POST',body:fd});
-    const d=await r.json();
-    if(d.error){toast('שגיאה');return;}
-    document.getElementById('fName').value=d.name||'';
-    document.getElementById('fPrice').value=d.price||'';
-    document.getElementById('fYear').value=d.year||'';
-    const countries=[...document.getElementById('fCountry').options].map(o=>o.value);
-    const materials=[...document.getElementById('fMaterial').options].map(o=>o.value);
-    if(d.country&&countries.includes(d.country))document.getElementById('fCountry').value=d.country;
-    if(d.material&&materials.includes(d.material))document.getElementById('fMaterial').value=d.material;
-    const res=document.getElementById('aiResult');res.style.display='block';
-    res.innerHTML=`✅ <b>${d.name}</b> | ${d.country} | ${d.year} | ${d.material} | ~${d.price} ₪`;
-    if(aiFront)newFiles.unshift(aiFront);if(aiBack)newFiles.push(aiBack);renderPreview();
-  }catch(e){toast('שגיאת זיהוי');}
-  finally{btn.textContent='✨ זהה מטבע';btn.disabled=false;}
-}
-
-async function uploadFile(f){const fd=new FormData();fd.append('file',f);const r=await fetch(`${API}/upload`,{method:'POST',body:fd});return(await r.json()).url;}
-
-async function saveCoin(){
-  const name=document.getElementById('fName').value.trim();if(!name){toast('נא להזין שם');return;}
-  const btn=document.getElementById('saveBtn');btn.textContent='⏳ שומר...';btn.disabled=true;
-  try{
-    const urls=[];for(const f of newFiles){const u=await uploadFile(f);if(u)urls.push(u);}
-    const data={id:editId||String(Date.now()),name,price:document.getElementById('fPrice').value,country:document.getElementById('fCountry').value,material:document.getElementById('fMaterial').value,year:document.getElementById('fYear').value,images:[...existImgs,...urls].join('|'),comments:''};
-    if(editId)await fetch(`${API}/coins/${editId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-    else await fetch(`${API}/coins`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-    closeModal();toast('✅ נשמר!');await load();
-  }catch{toast('שגיאה בשמירה');}
-  finally{btn.textContent='💾 שמור מטבע';btn.disabled=false;}
-}
-
-async function deleteCoin(){
-  if(!confirm('למחוק?'))return;
-  await fetch(`${API}/coins/${editId}`,{method:'DELETE'});
-  if(comments[String(editId)]){delete comments[String(editId)];saveComments();}
-  closeModal();toast('נמחק');await load();
-}
-
-function closeModal(){document.getElementById('overlay').classList.remove('open');}
-function overlayClick(e){if(e.target===document.getElementById('overlay'))closeModal();}
-function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
-
-window.addEventListener('resize',()=>{const n=window.innerWidth>=900?4:window.innerWidth>=600?3:2;if(n!==cols){cols=n;document.getElementById('colsNum').textContent=cols;applyGrid();}});
-
-initCols();
-initPanel();
-load();
+function resetForm(){editId=null;existImgs=[];newFiles=[];aiFront=null;aiBack=null;['fName','fPrice','fYear'].forEach(id=>$(id).value='');$('fCountry').value='ישראל';$('fMaterial').value='כסף';$('imgPreview').innerHTML='';$('aiFrontPrev').style.display='none';$('aiBackPrev').style.display='none';$('aiResult').style.display='none'}
+function openAdd(){resetForm();$('modalTitle').textContent='הוספת מטבע חדש';$('aiSection').style.display='';$('deleteBtn').style.display='none';$('commentsSection').style.display='none';openModal()}
+function openEdit(id){const c=coins.find(x=>String(x.id)===String(id));if(!c)return;resetForm();editId=id;existImgs=imageList(c);$('modalTitle').textContent='עריכת מטבע';$('fName').value=c.name||'';$('fPrice').value=c.price||'';$('fYear').value=c.year||'';$('fCountry').value=c.country||'ישראל';$('fMaterial').value=c.material||'כסף';$('aiSection').style.display='none';$('deleteBtn').style.display='';$('commentsSection').style.display='';renderPreview();renderComments(id);openModal()}
+function openModal(){$('overlay').classList.remove('closing');$('overlay').classList.add('open');lockBody()}
+function closeModal(){const o=$('overlay');o.classList.add('closing');setTimeout(()=>{o.classList.remove('open','closing');unlockBodyLater()},380)}
+function overlayClick(e){if(e.target===$('overlay'))closeModal()}
+function lockBody(){document.body.classList.add('locked')}function unlockBodyLater(){setTimeout(()=>{if(!document.querySelector('.overlay.open,.detail-overlay.open,.panel-overlay.open'))document.body.classList.remove('locked')},420)}
+function renderPreview(){$('imgPreview').innerHTML=existImgs.map((u,i)=>`<div class="img-prev-item"><img src="${esc(u)}"><button class="img-prev-del" onclick="removeExist(${i})">✕</button></div>`).join('')+newFiles.map((f,i)=>`<div class="img-prev-item"><img src="${URL.createObjectURL(f)}"><button class="img-prev-del" onclick="removeNew(${i})">✕</button></div>`).join('')}
+function removeExist(i){existImgs.splice(i,1);renderPreview()}function removeNew(i){newFiles.splice(i,1);renderPreview()}function previewImgs(input){newFiles.push(...input.files);input.value='';renderPreview()}
+function saveComments(){localStorage.setItem('coinComments',JSON.stringify(comments))}
+function renderComments(id){const list=comments[String(id)]||[];$('commentsList').innerHTML=list.map((t,i)=>`<div class="comment-item">${esc(t)}<button class="comment-del" onclick="deleteComment('${esc(id)}',${i})">✕</button></div>`).join('')||'<div style="font-size:11px;color:#8d8477;margin-bottom:7px">אין הערות עדיין</div>';$('commentInput').value=''}
+function addComment(){const t=$('commentInput').value.trim();if(!t||!editId)return;(comments[String(editId)]??=[]).push(t);saveComments();renderComments(editId)}
+function deleteComment(id,i){comments[String(id)].splice(i,1);saveComments();renderComments(id)}
+function aiPreview(side,input){const f=input.files[0];if(!f)return;const img=$(side==='front'?'aiFrontPrev':'aiBackPrev');side==='front'?aiFront=f:aiBack=f;img.src=URL.createObjectURL(f);img.style.display='block'}
+async function identifyCoin(){if(!aiFront)return toast('צריך להעלות תמונה של פנים המטבע');const btn=$('identifyBtn');setBusy(btn,'מזהה את המטבע…');try{const fd=new FormData();fd.append('front',aiFront);if(aiBack)fd.append('back',aiBack);const r=await fetch(`${API}/identify`,{method:'POST',body:fd});const d=await r.json();if(d.error)throw Error();$('fName').value=d.name||'';$('fPrice').value=d.price||'';$('fYear').value=d.year||'';if(COUNTRIES.includes(d.country))$('fCountry').value=d.country;if(MATERIALS.includes(d.material))$('fMaterial').value=d.material;const res=$('aiResult');res.style.display='block';res.innerHTML=`זוהה: <b>${esc(d.name)}</b> · ${esc(d.country)} · ${esc(d.year)}`;newFiles=[aiFront,...(aiBack?[aiBack]:[])];renderPreview();toast('המטבע זוהה בהצלחה')}catch{toast('הזיהוי לא הצליח, אפשר למלא ידנית')}finally{clearBusy(btn,'✦ זהה את המטבע')}}
+async function uploadFile(f){const fd=new FormData();fd.append('file',f);const r=await fetch(`${API}/upload`,{method:'POST',body:fd});if(!r.ok)throw Error();return (await r.json()).url}
+async function saveCoin(){const name=$('fName').value.trim();if(!name)return toast('צריך להזין שם למטבע');const btn=$('saveBtn');setBusy(btn,'שומר את המטבע…');try{const urls=[];for(const f of newFiles)urls.push(await uploadFile(f));const data={id:editId||String(Date.now()),name,price:$('fPrice').value,country:$('fCountry').value,material:$('fMaterial').value,year:$('fYear').value,images:[...existImgs,...urls].join('|'),comments:''};const r=await fetch(editId?`${API}/coins/${editId}`:`${API}/coins`,{method:editId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error();closeModal();toast(editId?'המטבע עודכן בהצלחה':'המטבע נוסף לאוסף');await load()}catch{toast('לא הצלחנו לשמור. נסה שוב')}finally{clearBusy(btn,'שמירת המטבע')}}
+async function deleteCoin(){if(!confirm('למחוק את המטבע מהאוסף?'))return;const btn=$('deleteBtn');setBusy(btn,'מוחק…');try{const r=await fetch(`${API}/coins/${editId}`,{method:'DELETE'});if(!r.ok)throw Error();favorites.delete(String(editId));delete comments[String(editId)];saveComments();localStorage.setItem('coinFavorites',JSON.stringify([...favorites]));closeModal();toast('המטבע נמחק');await load()}catch{toast('המחיקה לא הצליחה')}finally{clearBusy(btn,'מחיקת המטבע')}}
+function setBusy(btn,text){btn.dataset.old=btn.textContent;btn.textContent=text;btn.disabled=true}function clearBusy(btn,fallback){btn.textContent=btn.dataset.old||fallback;btn.disabled=false}
+function shareCoin(id){const c=coins.find(x=>String(x.id)===String(id));if(!c)return;const text=`🪙 ${c.name}\n📅 ${c.year||''} · 🌍 ${c.country||''} · ${c.material||''}\n💰 ${c.price||'—'} ₪`;navigator.share?navigator.share({title:c.name,text}).catch(()=>{}):navigator.clipboard.writeText(text).then(()=>toast('פרטי המטבע הועתקו'))}
+function toast(msg){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePanel();closeDetail();if($('overlay').classList.contains('open'))closeModal()}});
+init();
 </script>
 </body>
 </html>
