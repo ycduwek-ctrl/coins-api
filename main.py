@@ -11,6 +11,8 @@ import json
 import re
 import base64
 import requests
+import time
+from threading import Lock
 
 app = FastAPI()
 
@@ -31,6 +33,14 @@ cloudinary.config(
 )
 
 COLS = ["id", "name", "price", "country", "material", "year", "images", "comments"]
+CACHE_TTL_SECONDS = 60
+_coins_cache = {"data": None, "expires_at": 0}
+_cache_lock = Lock()
+
+def invalidate_coins_cache():
+    with _cache_lock:
+        _coins_cache["data"] = None
+        _coins_cache["expires_at"] = 0
 
 def get_sheet():
     info = json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT"])
@@ -40,8 +50,16 @@ def get_sheet():
 
 @app.get("/coins")
 def get_coins():
-    ws = get_sheet()
-    return ws.get_all_records()
+    now = time.time()
+    with _cache_lock:
+        if _coins_cache["data"] is not None and now < _coins_cache["expires_at"]:
+            return _coins_cache["data"]
+
+    records = get_sheet().get_all_records()
+    with _cache_lock:
+        _coins_cache["data"] = records
+        _coins_cache["expires_at"] = now + CACHE_TTL_SECONDS
+    return records
 
 @app.post("/coins")
 def add_coin(data: dict):
@@ -50,6 +68,7 @@ def add_coin(data: dict):
     if not rows:
         ws.append_row(COLS)
     ws.append_row([data.get(c, "") for c in COLS])
+    invalidate_coins_cache()
     return {"ok": True}
 
 @app.put("/coins/{coin_id}")
@@ -61,6 +80,7 @@ def update_coin(coin_id: str, data: dict):
             for j, col in enumerate(COLS):
                 if col in data:
                     ws.update_cell(i + 2, j + 1, data[col])
+            invalidate_coins_cache()
             return {"ok": True}
     return {"ok": False}
 
@@ -71,6 +91,7 @@ def delete_coin(coin_id: str):
     for i, row in enumerate(records):
         if str(row["id"]) == coin_id:
             ws.delete_rows(i + 2)
+            invalidate_coins_cache()
             return {"ok": True}
     return {"ok": False}
 
