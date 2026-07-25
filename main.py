@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import gspread
 from google.oauth2.service_account import Credentials
@@ -12,7 +12,11 @@ import re
 import base64
 import requests
 import time
+import hmac
+import hashlib
+import secrets
 from threading import Lock
+from datetime import datetime, timezone
 
 app = FastAPI()
 
@@ -33,6 +37,7 @@ cloudinary.config(
 )
 
 COLS = ["id", "name", "price", "country", "material", "year", "images", "comments"]
+CHANGE_COLS = ["timestamp", "coin_id", "coin_name", "action", "field", "old_value", "new_value"]
 CACHE_TTL_SECONDS = 60
 _coins_cache = {"data": None, "expires_at": 0}
 _cache_lock = Lock()
@@ -48,6 +53,81 @@ def get_sheet():
     client = gspread.authorize(creds)
     return client.open_by_url(SHEET_URL).worksheet("coins")
 
+def get_book():
+    info = json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT"])
+    creds = Credentials.from_service_account_info(info, scopes=SCOPES)
+    return gspread.authorize(creds).open_by_url(SHEET_URL)
+
+def get_changes_sheet():
+    book = get_book()
+    try:
+        return book.worksheet("changes")
+    except gspread.WorksheetNotFound:
+        ws = book.add_worksheet(title="changes", rows=1000, cols=len(CHANGE_COLS))
+        ws.append_row(CHANGE_COLS)
+        return ws
+
+def log_change(coin_id, coin_name, action, field="", old_value="", new_value=""):
+    get_changes_sheet().append_row([
+        datetime.now(timezone.utc).isoformat(),
+        str(coin_id),
+        str(coin_name or ""),
+        action,
+        field,
+        str(old_value or ""),
+        str(new_value or ""),
+    ])
+
+def admin_secret():
+    password = os.environ.get("ADMIN_PASSWORD", "")
+    if not password:
+        raise HTTPException(status_code=503, detail="Admin password is not configured")
+    return password
+
+def create_admin_token():
+    expires = int(time.time()) + (60 * 60 * 24 * 7)
+    nonce = secrets.token_urlsafe(12)
+    payload = f"{expires}.{nonce}"
+    signature = hmac.new(admin_secret().encode(), payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}.{signature}"
+
+def require_admin(authorization: str = Header(default="")):
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Admin login required")
+    token = authorization[7:]
+    try:
+        expires, nonce, signature = token.split(".", 2)
+        payload = f"{expires}.{nonce}"
+        expected = hmac.new(admin_secret().encode(), payload.encode(), hashlib.sha256).hexdigest()
+        if int(expires) < int(time.time()) or not hmac.compare_digest(signature, expected):
+            raise ValueError
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=401, detail="Invalid or expired admin session")
+    return True
+
+def parse_comments(value):
+    if not value:
+        return []
+    if isinstance(value, list):
+        return value
+    try:
+        parsed = json.loads(value)
+        return parsed if isinstance(parsed, list) else []
+    except (json.JSONDecodeError, TypeError):
+        return []
+
+@app.post("/auth/login")
+def admin_login(data: dict):
+    supplied = str(data.get("password", ""))
+    if not hmac.compare_digest(supplied, admin_secret()):
+        raise HTTPException(status_code=401, detail="Wrong password")
+    return {"token": create_admin_token()}
+
+@app.get("/auth/me")
+def admin_me(authorization: str = Header(default="")):
+    require_admin(authorization)
+    return {"admin": True}
+
 @app.get("/coins")
 def get_coins():
     now = time.time()
@@ -62,7 +142,8 @@ def get_coins():
     return records
 
 @app.post("/coins")
-def add_coin(data: dict):
+def add_coin(data: dict, authorization: str = Header(default="")):
+    require_admin(authorization)
     ws = get_sheet()
     rows = ws.get_all_records()
     if not rows:
@@ -72,7 +153,8 @@ def add_coin(data: dict):
     return {"ok": True}
 
 @app.put("/coins/{coin_id}")
-def update_coin(coin_id: str, data: dict):
+def update_coin(coin_id: str, data: dict, authorization: str = Header(default="")):
+    require_admin(authorization)
     ws = get_sheet()
     records = ws.get_all_records()
     for i, row in enumerate(records):
@@ -85,7 +167,8 @@ def update_coin(coin_id: str, data: dict):
     return {"ok": False}
 
 @app.delete("/coins/{coin_id}")
-def delete_coin(coin_id: str):
+def delete_coin(coin_id: str, authorization: str = Header(default="")):
+    require_admin(authorization)
     ws = get_sheet()
     records = ws.get_all_records()
     for i, row in enumerate(records):
@@ -95,8 +178,76 @@ def delete_coin(coin_id: str):
             return {"ok": True}
     return {"ok": False}
 
+@app.patch("/coins/{coin_id}/public")
+def public_update_coin(coin_id: str, data: dict):
+    allowed = {k: str(data.get(k, "")).strip() for k in ("name", "price") if k in data}
+    if not allowed:
+        raise HTTPException(status_code=400, detail="Only name and price can be updated")
+    if "name" in allowed and not allowed["name"]:
+        raise HTTPException(status_code=400, detail="Name cannot be empty")
+    if "price" in allowed:
+        try:
+            if float(allowed["price"]) < 0:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid price")
+    ws = get_sheet()
+    records = ws.get_all_records()
+    for i, row in enumerate(records):
+        if str(row["id"]) == coin_id:
+            for field, value in allowed.items():
+                if str(row.get(field, "")) != value:
+                    ws.update_cell(i + 2, COLS.index(field) + 1, value)
+                    log_change(coin_id, row.get("name"), "public_update", field, row.get(field), value)
+            invalidate_coins_cache()
+            return {"ok": True}
+    raise HTTPException(status_code=404, detail="Coin not found")
+
+@app.post("/coins/{coin_id}/comments")
+def add_comment(coin_id: str, data: dict):
+    text = str(data.get("text", "")).strip()
+    if not text or len(text) > 500:
+        raise HTTPException(status_code=400, detail="Comment must be 1-500 characters")
+    ws = get_sheet()
+    records = ws.get_all_records()
+    for i, row in enumerate(records):
+        if str(row["id"]) == coin_id:
+            comments = parse_comments(row.get("comments"))
+            comment = {
+                "id": secrets.token_urlsafe(8),
+                "text": text,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            comments.append(comment)
+            ws.update_cell(i + 2, COLS.index("comments") + 1, json.dumps(comments, ensure_ascii=False))
+            log_change(coin_id, row.get("name"), "comment_added", "comments", "", text)
+            invalidate_coins_cache()
+            return {"ok": True, "comment": comment}
+    raise HTTPException(status_code=404, detail="Coin not found")
+
+@app.delete("/coins/{coin_id}/comments/{comment_id}")
+def delete_comment(coin_id: str, comment_id: str, authorization: str = Header(default="")):
+    require_admin(authorization)
+    ws = get_sheet()
+    records = ws.get_all_records()
+    for i, row in enumerate(records):
+        if str(row["id"]) == coin_id:
+            comments = parse_comments(row.get("comments"))
+            updated = [c for c in comments if str(c.get("id")) != comment_id]
+            ws.update_cell(i + 2, COLS.index("comments") + 1, json.dumps(updated, ensure_ascii=False))
+            invalidate_coins_cache()
+            return {"ok": True}
+    raise HTTPException(status_code=404, detail="Coin not found")
+
+@app.get("/changes")
+def get_changes(authorization: str = Header(default="")):
+    require_admin(authorization)
+    rows = get_changes_sheet().get_all_records()
+    return list(reversed(rows[-200:]))
+
 @app.post("/upload")
-async def upload_image(file: UploadFile = File(...)):
+async def upload_image(file: UploadFile = File(...), authorization: str = Header(default="")):
+    require_admin(authorization)
     data = await file.read()
     img = Image.open(io.BytesIO(data)).convert("RGB")
     w, h = img.size
@@ -109,7 +260,8 @@ async def upload_image(file: UploadFile = File(...)):
     return {"url": res["secure_url"]}
 
 @app.post("/identify")
-async def identify(front: UploadFile = File(...), back: UploadFile = File(None)):
+async def identify(front: UploadFile = File(...), back: UploadFile = File(None), authorization: str = Header(default="")):
+    require_admin(authorization)
     def compress(f):
         img = Image.open(io.BytesIO(f)).convert("RGB")
         img.thumbnail((600, 600), Image.LANCZOS)
