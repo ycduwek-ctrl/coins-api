@@ -84,6 +84,9 @@
     .slide-dot{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.58);box-shadow:0 1px 3px rgba(0,0,0,.25)}
     .slide-dot:first-child{width:13px;border-radius:5px;background:#fff}
     .comment-badge{position:absolute;bottom:9px;right:9px;background:rgba(27,23,17,.72);backdrop-filter:blur(8px);color:#fff;border-radius:99px;padding:5px 8px;font-size:10px;font-weight:800;z-index:2}
+    .pending-save{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:rgba(22,18,12,.48);backdrop-filter:blur(3px);color:#fff}
+    .pending-save span{background:rgba(20,17,12,.78);border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:8px 12px;font-size:11px;font-weight:800}
+    .pending-save span:before{content:"";display:inline-block;width:10px;height:10px;margin-left:6px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px}
     .coin-info{padding:13px 14px 10px}
     .coin-title-row{display:flex;align-items:start;justify-content:space-between;gap:8px}
     .coin-name{font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -191,6 +194,7 @@
     @keyframes coinFloat{50%{transform:translateY(-4px) rotate(8deg)}} @keyframes orbitCoin{50%{transform:translate(-35px,8px) rotateY(180deg)}}
     @keyframes flipCoin{50%{transform:rotateY(180deg) translateY(-7px)}} @keyframes blink{50%{opacity:.2}} @keyframes shimmer{to{transform:translateX(-100%)}}
     @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}} @keyframes cardIn{from{opacity:0;transform:translateY(18px) scale(.98)}}
+    @keyframes spin{to{transform:rotate(360deg)}}
     @keyframes saveAway{to{transform:translateY(110%) scale(.86);opacity:0}} @keyframes coinToGallery{0%{transform:translate(-50%,-50%) scale(.3) rotate(0);opacity:0}30%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(90deg)}100%{left:88%;top:92%;transform:translate(-50%,-50%) scale(.25) rotate(360deg);opacity:0}}
     @media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hero{grid-template-columns:1fr}.hero-orbit{display:none}.sort-select{max-width:125px}}
     @media(max-width:650px){
@@ -364,13 +368,13 @@ function coinCard(c,i){
   return `<article class="coin-card" style="animation-delay:${Math.min(i,12)*35}ms" onclick="openDetail('${esc(c.id)}')">
     <div class="coin-media" onclick="event.stopPropagation()">${imgs.length?`<div class="coin-slides" onclick="openDetail('${esc(c.id)}')">${imgs.map((u,n)=>`<div class="coin-slide"><img src="${esc(u)}" alt="${esc(c.name)} – תמונה ${n+1}" loading="lazy" decoding="async"></div>`).join('')}</div>`:`<div class="coin-placeholder" onclick="openDetail('${esc(c.id)}')">🪙</div>`}
       <button class="favorite ${fav?'on':''}" onclick="event.stopPropagation();toggleFavorite('${esc(c.id)}',this)" aria-label="מועדף">${fav?'♥':'♡'}</button>
-      ${imgs.length>1?`<div class="slide-dots">${imgs.slice(0,6).map(()=>'<i class="slide-dot"></i>').join('')}</div>`:''}${commentCount?`<span class="comment-badge">💬 ${commentCount}</span>`:''}</div>
+      ${imgs.length>1?`<div class="slide-dots">${imgs.slice(0,6).map(()=>'<i class="slide-dot"></i>').join('')}</div>`:''}${commentCount?`<span class="comment-badge">💬 ${commentCount}</span>`:''}${c.pending?'<div class="pending-save"><span>שומר ברקע…</span></div>':''}</div>
     <div class="coin-info"><div class="coin-title-row"><div class="coin-name">${esc(c.name)}</div><div class="coin-price">${c.price?`${esc(c.price)} ₪`:''}</div></div>
       <div class="tags"><span class="tag">${esc(c.country)}</span><span class="tag material">${esc(c.material)}</span><span class="tag year">${esc(c.year)}</span></div></div>
     <div class="card-actions">${isAdmin?`<button class="card-btn" onclick="event.stopPropagation();openEdit('${esc(c.id)}')">✎ עריכה</button>`:''}<button class="card-btn" onclick="event.stopPropagation();shareCoin('${esc(c.id)}')">↗ שיתוף</button></div>
   </article>`;
 }
-function imageList(c){return String(c.images||'').split('|').filter(u=>/^https?:\/\//.test(u))}
+function imageList(c){return String(c.images||'').split('|').filter(u=>/^(https?:|blob:)/.test(u))}
 function openDetail(id){
   const c=coins.find(x=>String(x.id)===String(id));if(!c)return;const imgs=imageList(c);
   $('detailSheet').innerHTML=`<div class="detail-grid"><div class="detail-gallery">${imgs.length?`<div class="coin-slides">${imgs.map((u,n)=>`<div class="coin-slide"><img src="${esc(u)}" alt="${esc(c.name)} – תמונה ${n+1}"></div>`).join('')}</div>`:'<div class="coin-placeholder">🪙</div>'}<button class="icon-btn detail-close" onclick="closeDetail()">✕</button>${imgs.length>1?`<div class="slide-dots">${imgs.slice(0,6).map(()=>'<i class="slide-dot"></i>').join('')}</div>`:''}</div>
@@ -420,18 +424,68 @@ function detailCommentsHtml(id){const list=comments[String(id)]||[];return list.
 function refreshDetailComments(id){const box=$('detailCommentsList');if(box)box.innerHTML=detailCommentsHtml(id);const count=$('detailCommentCount');if(count)count.textContent=(comments[String(id)]||[]).length?`(${comments[String(id)].length})`:'';render()}
 async function addDetailComment(id){const input=$('detailCommentInput'),text=input?.value.trim();if(!text)return;input.disabled=true;try{const r=await fetch(`${API}/coins/${id}/comments`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});if(!r.ok)throw Error();input.value='';await load();const c=coins.find(x=>String(x.id)===String(id));if(c)openDetail(id);toast('ההערה נוספה ונשמרה')}catch{toast('לא הצלחנו להוסיף את ההערה')}finally{input.disabled=false}}
 async function deleteDetailComment(id,commentId){if(!isAdmin)return;try{const r=await fetch(`${API}/coins/${id}/comments/${commentId}`,{method:'DELETE',headers:authHeaders()});if(!r.ok)throw Error();await load();openDetail(id);toast('ההערה נמחקה')}catch{toast('מחיקת ההערה נכשלה')}}
-async function savePublicUpdate(id){const name=$('publicName').value.trim(),price=$('publicPrice').value;if(!name)return toast('שם המטבע לא יכול להיות ריק');try{showActionLoader('שומר את השינוי…','השינוי יופיע גם ביומן המנהל');const r=await fetch(`${API}/coins/${id}/public`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,price})});if(!r.ok)throw Error();closeDetail();await load();toast('השינוי נשמר בהצלחה')}catch{toast('לא הצלחנו לשמור את השינוי')}finally{hideActionLoader()}}
+async function savePublicUpdate(id){
+  const name=$('publicName').value.trim(),price=$('publicPrice').value;if(!name)return toast('שם המטבע לא יכול להיות ריק');
+  const coin=coins.find(c=>String(c.id)===String(id));if(!coin)return;
+  const previous={name:coin.name,price:coin.price};coin.name=name;coin.price=price;coin.pending=true;
+  closeDetail();render();toast('השינוי נשמר ברקע — אפשר להמשיך');
+  try{
+    const r=await fetch(`${API}/coins/${id}/public`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,price})});
+    if(!r.ok)throw Error();coin.pending=false;render();load();
+  }catch{
+    coin.name=previous.name;coin.price=previous.price;coin.pending=false;render();toast('השינוי לא נשמר — הפרטים הוחזרו');
+  }
+}
 function aiMultiPreview(input){aiFiles=Array.from(input.files);input.value='';$('aiMultiPreview').innerHTML=aiFiles.map(f=>`<img src="${URL.createObjectURL(f)}" alt="תמונה לזיהוי">`).join('')}
 async function identifyCoin(){if(!isAdmin)return openLogin();if(!aiFiles.length)return toast('צריך לבחור לפחות תמונה אחת');const btn=$('identifyBtn');setBusy(btn,'מזהה את המטבע…');showActionLoader('מזהה את המטבע…','ה־AI בוחן את התמונות ומחפש פרטים');try{const fd=new FormData();fd.append('front',aiFiles[0]);if(aiFiles[1])fd.append('back',aiFiles[1]);const r=await fetch(`${API}/identify`,{method:'POST',headers:authHeaders(),body:fd});const d=await r.json();if(d.error)throw Error();$('fName').value=d.name||'';$('fPrice').value=d.price||'';$('fYear').value=d.year||'';if(COUNTRIES.includes(d.country))$('fCountry').value=d.country;if(MATERIALS.includes(d.material))$('fMaterial').value=d.material;const res=$('aiResult');res.style.display='block';res.innerHTML=`זוהה: <b>${esc(d.name)}</b> · ${esc(d.country)} · ${esc(d.year)}`;newFiles=[...aiFiles];renderPreview();toast('המטבע זוהה בהצלחה')}catch{toast('הזיהוי לא הצליח, אפשר למלא ידנית')}finally{hideActionLoader();clearBusy(btn,'✦ זהה את המטבע')}}
 async function uploadFile(f){const fd=new FormData();fd.append('file',f);const r=await fetch(`${API}/upload`,{method:'POST',headers:authHeaders(),body:fd});if(!r.ok)throw Error();return (await r.json()).url}
-async function saveCoin(){if(!isAdmin)return openLogin();const name=$('fName').value.trim();if(!name)return toast('צריך להזין שם למטבע');const btn=$('saveBtn'),wasEdit=!!editId;setBusy(btn,'שומר את המטבע…');showActionLoader(wasEdit?'מעדכן את המטבע…':'מעלה את המטבע לגלריה…',newFiles.length?'מעלה את התמונות ושומר את הפרטים':'שומר את הפרטים באוסף');try{const urls=[];for(let i=0;i<newFiles.length;i++){setActionLoaderText(`מעלה תמונה ${i+1} מתוך ${newFiles.length}`);urls.push(await uploadFile(newFiles[i]))}const old=coins.find(c=>String(c.id)===String(editId));const data={id:editId||String(Date.now()),name,price:$('fPrice').value,country:$('fCountry').value,material:$('fMaterial').value,year:$('fYear').value,images:[...existImgs,...urls].join('|'),comments:old?.comments||''};const r=await fetch(editId?`${API}/coins/${editId}`:`${API}/coins`,{method:editId?'PUT':'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(data)});if(!r.ok)throw Error();hideActionLoader();playSaveAnimation();toast(wasEdit?'המטבע עודכן בהצלחה':'המטבע נכנס לגלריה');await load()}catch{hideActionLoader();toast('לא הצלחנו לשמור. נסה שוב')}finally{clearBusy(btn,'שמירת המטבע')}}
+async function saveCoin(){
+  if(!isAdmin)return openLogin();
+  const name=$('fName').value.trim();if(!name)return toast('צריך להזין שם למטבע');
+  const wasEdit=!!editId,id=editId||String(Date.now()),files=[...newFiles],keptImages=[...existImgs];
+  const details={id,name,price:$('fPrice').value,country:$('fCountry').value,material:$('fMaterial').value,year:$('fYear').value};
+  const oldCoin=coins.find(c=>String(c.id)===String(id)),previous=oldCoin?{...oldCoin}:null;
+  const previewUrls=files.map(f=>URL.createObjectURL(f)),previewImages=[...keptImages,...previewUrls].join('|');
+  const optimistic={...(oldCoin||{}),...details,images:previewImages,comments:oldCoin?.comments||'',pending:true};
+  if(oldCoin)Object.assign(oldCoin,optimistic);else coins.unshift(optimistic);
+  closeModal();render();playBackgroundSaveCue();toast(wasEdit?'מעדכן ברקע — אפשר להמשיך':'המטבע נכנס לגלריה ונשמר ברקע');
+  try{
+    const urls=[];
+    for(const file of files)urls.push(await uploadFile(file));
+    const data={...details,images:[...keptImages,...urls].join('|'),comments:oldCoin?.comments||''};
+    const r=await fetch(wasEdit?`${API}/coins/${id}`:`${API}/coins`,{method:wasEdit?'PUT':'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify(data)});
+    if(!r.ok)throw Error();
+    previewUrls.forEach(URL.revokeObjectURL);await load();toast(wasEdit?'העדכון הושלם':'המטבע נשמר בהצלחה');
+  }catch{
+    previewUrls.forEach(URL.revokeObjectURL);
+    if(previous)Object.assign(oldCoin,previous);else coins=coins.filter(c=>String(c.id)!==String(id));
+    render();toast('השמירה נכשלה — אפשר לנסות שוב');
+  }
+}
 async function deleteCoin(){if(!isAdmin)return openLogin();if(!confirm('למחוק את המטבע מהאוסף?'))return;const btn=$('deleteBtn');setBusy(btn,'מוחק…');try{const r=await fetch(`${API}/coins/${editId}`,{method:'DELETE',headers:authHeaders()});if(!r.ok)throw Error();favorites.delete(String(editId));delete comments[String(editId)];localStorage.setItem('coinFavorites',JSON.stringify([...favorites]));closeModal();toast('המטבע נמחק');await load()}catch{toast('המחיקה לא הצליחה')}finally{clearBusy(btn,'מחיקת המטבע')}}
 function setBusy(btn,text){btn.dataset.old=btn.textContent;btn.textContent=text;btn.disabled=true}function clearBusy(btn,fallback){btn.textContent=btn.dataset.old||fallback;btn.disabled=false}
 function showActionLoader(title,text){$('actionLoaderTitle').textContent=title;$('actionLoaderText').textContent=text;$('actionLoader').classList.add('show')}
 function setActionLoaderText(text){$('actionLoaderText').textContent=text}
 function hideActionLoader(){$('actionLoader').classList.remove('show')}
 function playSaveAnimation(){const modal=document.querySelector('.modal');modal.classList.add('saving-away');const coin=document.createElement('div');coin.className='saved-coin';coin.textContent='₪';document.body.appendChild(coin);setTimeout(()=>{$('overlay').classList.remove('open');modal.classList.remove('saving-away');coin.remove();unlockBodyLater();window.scrollTo({top:document.querySelector('.results-head').offsetTop-120,behavior:'smooth'})},760)}
-function shareCoin(id){const c=coins.find(x=>String(x.id)===String(id));if(!c)return;const text=`🪙 ${c.name}\n📅 ${c.year||''} · 🌍 ${c.country||''} · ${c.material||''}\n💰 ${c.price||'—'} ₪`;navigator.share?navigator.share({title:c.name,text}).catch(()=>{}):navigator.clipboard.writeText(text).then(()=>toast('פרטי המטבע הועתקו'))}
+function playBackgroundSaveCue(){const coin=document.createElement('div');coin.className='saved-coin';coin.textContent='₪';document.body.appendChild(coin);setTimeout(()=>coin.remove(),800)}
+async function shareCoin(id){
+  const c=coins.find(x=>String(x.id)===String(id));if(!c)return;
+  const image=imageList(c).find(u=>u.startsWith('http'));
+  const text=`🪙 ${c.name}\n📅 ${c.year||''} · 🌍 ${c.country||''} · ${c.material||''}\n💰 ${c.price||'—'} ₪`;
+  try{
+    if(navigator.share&&image){
+      const response=await fetch(image),blob=await response.blob();
+      const ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
+      const file=new File([blob],`coin-${String(c.id)}.${ext}`,{type:blob.type||'image/jpeg'});
+      if(!navigator.canShare||navigator.canShare({files:[file]})){
+        await navigator.share({title:c.name,text,files:[file]});return;
+      }
+    }
+    if(navigator.share){await navigator.share({title:c.name,text,url:image||location.href});return}
+    await navigator.clipboard.writeText(`${text}${image?`\n${image}`:''}`);toast('פרטי המטבע והתמונה הועתקו');
+  }catch(e){if(e?.name!=='AbortError')toast('השיתוף לא הצליח, נסה שוב')}
+}
 function toast(msg){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2600)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePanel();closeDetail();if($('overlay').classList.contains('open'))closeModal()}});
 init();
