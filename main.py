@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, Header, HTTPException
+from fastapi import FastAPI, UploadFile, File, Header, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 import gspread
 from google.oauth2.service_account import Credentials
@@ -184,7 +184,7 @@ def delete_coin(coin_id: str, authorization: str = Header(default="")):
     return {"ok": False}
 
 @app.patch("/coins/{coin_id}/public")
-def public_update_coin(coin_id: str, data: dict):
+def public_update_coin(coin_id: str, data: dict, background_tasks: BackgroundTasks):
     allowed = {k: str(data.get(k, "")).strip() for k in ("name", "price") if k in data}
     if not allowed:
         raise HTTPException(status_code=400, detail="Only name and price can be updated")
@@ -203,13 +203,16 @@ def public_update_coin(coin_id: str, data: dict):
             for field, value in allowed.items():
                 if str(row.get(field, "")) != value:
                     ws.update_cell(i + 2, COLS.index(field) + 1, value)
-                    log_change(coin_id, row.get("name"), "public_update", field, row.get(field), value)
+                    background_tasks.add_task(
+                        log_change, coin_id, row.get("name"), "public_update",
+                        field, row.get(field), value
+                    )
             invalidate_coins_cache()
             return {"ok": True}
     raise HTTPException(status_code=404, detail="Coin not found")
 
 @app.post("/coins/{coin_id}/comments")
-def add_comment(coin_id: str, data: dict):
+def add_comment(coin_id: str, data: dict, background_tasks: BackgroundTasks):
     text = str(data.get("text", "")).strip()
     if not text or len(text) > 500:
         raise HTTPException(status_code=400, detail="Comment must be 1-500 characters")
@@ -225,7 +228,10 @@ def add_comment(coin_id: str, data: dict):
             }
             comments.append(comment)
             ws.update_cell(i + 2, COLS.index("comments") + 1, json.dumps(comments, ensure_ascii=False))
-            log_change(coin_id, row.get("name"), "comment_added", "comments", "", text)
+            background_tasks.add_task(
+                log_change, coin_id, row.get("name"), "comment_added",
+                "comments", "", text
+            )
             invalidate_coins_cache()
             return {"ok": True, "comment": comment}
     raise HTTPException(status_code=404, detail="Coin not found")
