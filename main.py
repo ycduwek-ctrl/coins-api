@@ -286,7 +286,9 @@ def as_items(payload):
     return []
 
 def year_value(value):
-    match = re.search(r"\d{4}", str(value or ""))
+    if isinstance(value, (dict, list)):
+        value = json.dumps(value, ensure_ascii=False)
+    match = re.search(r"(?<!\d)(1[5-9]\d{2}|20\d{2})(?!\d)", str(value or ""))
     return int(match.group()) if match else None
 
 @app.post("/numista/estimate")
@@ -309,8 +311,11 @@ def numista_estimate(
     if not name:
         raise HTTPException(status_code=400, detail="Coin name required")
 
-    search = numista_get("/types", api_key, {"q": f"{name} {country}".strip(), "lang": "en"})
+    search = numista_get("/types", api_key, {"q": f"{name} {wanted_year or ''}".strip(), "lang": "en"})
     types = as_items(search)
+    if not types:
+        search = numista_get("/types", api_key, {"q": name, "lang": "en"})
+        types = as_items(search)
     if not types:
         raise HTTPException(status_code=404, detail="No matching coin found on Numista")
 
@@ -319,23 +324,22 @@ def numista_estimate(
         tokens = [t for t in re.split(r"\W+", name.lower()) if len(t) > 1]
         return sum(2 for token in tokens if token in title)
 
-    coin_type = max(types[:20], key=type_score)
-    type_id = coin_type.get("id")
-    if not type_id:
-        raise HTTPException(status_code=404, detail="Numista match has no type id")
-
-    issues = as_items(numista_get(f"/types/{type_id}/issues", api_key, {"lang": "en"}))
+    ranked_types = sorted(types[:20], key=type_score, reverse=True)
+    coin_type = None
     issue = None
-    if wanted_year:
-        issue = next((
-            row for row in issues
-            if wanted_year in {
-                year_value(row.get("gregorian_year")),
-                year_value(row.get("year")),
-                year_value(row.get("title")),
-            }
-        ), None)
-    issue = issue or (issues[0] if len(issues) == 1 else None)
+    type_id = None
+    for candidate in ranked_types[:8]:
+        candidate_id = candidate.get("id")
+        if not candidate_id:
+            continue
+        issues = as_items(numista_get(f"/types/{candidate_id}/issues", api_key, {"lang": "en"}))
+        if wanted_year:
+            matched = next((row for row in issues if year_value(row) == wanted_year), None)
+        else:
+            matched = issues[0] if len(issues) == 1 else None
+        if matched:
+            coin_type, issue, type_id = candidate, matched, candidate_id
+            break
     if not issue or not issue.get("id"):
         raise HTTPException(status_code=404, detail="Coin found, but the exact year was not found")
 
