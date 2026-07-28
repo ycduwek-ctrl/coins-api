@@ -256,6 +256,127 @@ def get_changes(authorization: str = Header(default="")):
     rows = get_changes_sheet().get_all_records()
     return list(reversed(rows[-200:]))
 
+NUMISTA_API = "https://api.numista.com/v3"
+GRADE_ORDER = ["g", "vg", "f", "vf", "xf", "au", "unc"]
+
+def numista_get(path, api_key, params=None):
+    try:
+        response = requests.get(
+            f"{NUMISTA_API}{path}",
+            headers={"Numista-API-Key": api_key, "Accept": "application/json"},
+            params=params or {},
+            timeout=15,
+        )
+    except requests.RequestException:
+        raise HTTPException(status_code=502, detail="Numista is temporarily unavailable")
+    if response.status_code == 401:
+        raise HTTPException(status_code=401, detail="Invalid Numista API key")
+    if response.status_code == 429:
+        raise HTTPException(status_code=429, detail="Numista monthly quota reached")
+    if not response.ok:
+        raise HTTPException(status_code=502, detail="Numista lookup failed")
+    return response.json()
+
+def as_items(payload):
+    if isinstance(payload, list):
+        return payload
+    for key in ("types", "issues", "results"):
+        if isinstance(payload.get(key), list):
+            return payload[key]
+    return []
+
+def year_value(value):
+    match = re.search(r"\d{4}", str(value or ""))
+    return int(match.group()) if match else None
+
+@app.post("/numista/estimate")
+def numista_estimate(
+    data: dict,
+    authorization: str = Header(default=""),
+    x_numista_key: str = Header(default=""),
+):
+    require_admin(authorization)
+    api_key = x_numista_key.strip()
+    if not api_key:
+        raise HTTPException(status_code=400, detail="Numista API key required")
+
+    name = str(data.get("name", "")).strip()
+    country = str(data.get("country", "")).strip()
+    wanted_year = year_value(data.get("year"))
+    grade = str(data.get("grade", "vf")).lower()
+    if grade not in GRADE_ORDER:
+        grade = "vf"
+    if not name:
+        raise HTTPException(status_code=400, detail="Coin name required")
+
+    search = numista_get("/types", api_key, {"q": f"{name} {country}".strip(), "lang": "en"})
+    types = as_items(search)
+    if not types:
+        raise HTTPException(status_code=404, detail="No matching coin found on Numista")
+
+    def type_score(item):
+        title = str(item.get("title") or item.get("name") or "").lower()
+        tokens = [t for t in re.split(r"\W+", name.lower()) if len(t) > 1]
+        return sum(2 for token in tokens if token in title)
+
+    coin_type = max(types[:20], key=type_score)
+    type_id = coin_type.get("id")
+    if not type_id:
+        raise HTTPException(status_code=404, detail="Numista match has no type id")
+
+    issues = as_items(numista_get(f"/types/{type_id}/issues", api_key, {"lang": "en"}))
+    issue = None
+    if wanted_year:
+        issue = next((
+            row for row in issues
+            if wanted_year in {
+                year_value(row.get("gregorian_year")),
+                year_value(row.get("year")),
+                year_value(row.get("title")),
+            }
+        ), None)
+    issue = issue or (issues[0] if len(issues) == 1 else None)
+    if not issue or not issue.get("id"):
+        raise HTTPException(status_code=404, detail="Coin found, but the exact year was not found")
+
+    price_data = numista_get(
+        f"/types/{type_id}/issues/{issue['id']}/prices",
+        api_key,
+        {"currency": "ILS", "lang": "en"},
+    )
+    raw_prices = price_data.get("prices", [])
+    prices = {
+        str(row.get("grade", "")).lower(): float(row["price"])
+        for row in raw_prices
+        if row.get("grade") and row.get("price") is not None
+    }
+    if not prices:
+        raise HTTPException(status_code=404, detail="Numista has no price data for this coin")
+
+    selected = prices.get(grade)
+    if selected is None:
+        selected_grade = min(
+            prices,
+            key=lambda candidate: abs(GRADE_ORDER.index(candidate) - GRADE_ORDER.index(grade))
+            if candidate in GRADE_ORDER else 99,
+        )
+        selected = prices[selected_grade]
+    else:
+        selected_grade = grade
+    ordered = [prices[g] for g in GRADE_ORDER if g in prices]
+    return {
+        "type_id": type_id,
+        "issue_id": issue["id"],
+        "title": coin_type.get("title") or coin_type.get("name") or name,
+        "year": issue.get("gregorian_year") or issue.get("year") or wanted_year,
+        "grade": selected_grade,
+        "price": round(selected, 2),
+        "min_price": round(min(ordered), 2),
+        "max_price": round(max(ordered), 2),
+        "prices": prices,
+        "source_url": f"https://en.numista.com/catalogue/pieces{type_id}.html",
+    }
+
 @app.post("/upload")
 async def upload_image(file: UploadFile = File(...), authorization: str = Header(default="")):
     require_admin(authorization)
@@ -283,7 +404,7 @@ async def identify(front: UploadFile = File(...), back: UploadFile = File(None),
     front_b64 = compress(await front.read())
     content = [
         {"type": "text", "text": """You are a coin expert. Identify the coin and return JSON only:
-{"name":"coin name","country":"country in Hebrew","year":"year","material":"כסף/זהב/נחושת/ניקל/ברונזה/אלומיניום/מתכת מעורבת","price":"estimated ILS value as number only"}"""},
+{"name":"coin name in English, including denomination","country":"country in Hebrew","year":"year","material":"כסף/זהב/נחושת/ניקל/ברונזה/אלומיניום/מתכת מעורבת","price":"fallback estimated ILS value as number only","grade":"one of g/vg/f/vf/xf/au/unc based only on visible condition","grade_confidence":"low/medium/high"}"""},
         {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{front_b64}"}}
     ]
     if back:
