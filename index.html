@@ -172,8 +172,7 @@
     .overlay.open .login-card,.overlay.open .changes-card{transform:translateY(0)}
     .login-card h3,.changes-card h3{margin-bottom:5px}.login-card p,.changes-card p{font-size:12px;color:var(--muted);margin-bottom:14px}
     .numista-box{padding:14px;border:1px solid var(--line);border-radius:16px;background:#f7f3ec;margin-bottom:16px}
-    .numista-box h4{margin:0 0 5px}.numista-key-row{display:flex;gap:7px}.numista-key-row input{min-width:0;flex:1}
-    .numista-key-row .btn{width:auto;margin:0;padding:0 15px}.numista-result{margin-top:10px;padding:12px;border-radius:13px;background:#eef8f2;color:#24583e;font-size:12px;line-height:1.7}
+    .numista-box h4{margin:0 0 5px}.numista-key-row{display:flex;gap:7px;margin-bottom:9px}.numista-key-row input{min-width:0;flex:1}.numista-key-row .btn{width:auto;margin:0;padding:0 15px}.numista-result{margin-top:10px;padding:12px;border-radius:13px;background:#eef8f2;color:#24583e;font-size:12px;line-height:1.7}
     .numista-result .btn{margin-top:8px}.numista-result a{color:var(--green);font-weight:800}
     .login-card input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#f8f4ed;outline:0}
     .change-item{border-bottom:1px solid var(--line);padding:10px 2px;font-size:11px}.change-item:last-child{border:0}
@@ -296,9 +295,11 @@
   <div class="changes-card">
     <h3>ניהול ויומן שינויים</h3>
     <div class="numista-box">
-      <h4>מחירים מדויקים מ־Numista</h4>
-      <p>המפתח נשמר רק במכשיר הזה ולא באתר או ב־GitHub.</p>
-      <div class="numista-key-row"><input type="password" id="numistaKey" placeholder="הדבק כאן מפתח API חדש" autocomplete="off"><button class="btn btn-green" onclick="saveNumistaKey()">שמירה</button></div>
+      <h4>עדכון מחירים לכל האוסף</h4>
+      <p>המפתח נשמר פעם אחת במכשיר הזה, ולא צריך להזין אותו שוב לכל מטבע.</p>
+      <div class="numista-key-row"><input type="password" id="numistaKey" placeholder="מפתח Numista" autocomplete="off"><button class="btn btn-green" onclick="saveNumistaKey()">שמירה</button></div>
+      <button class="btn btn-purple" id="refreshAllPricesBtn" onclick="refreshAllPrices()">↻ עדכון כל המחירים</button>
+      <div id="bulkPriceStatus"></div>
     </div>
     <p>עדכוני שם, מחיר והערות שבוצעו באתר.</p>
     <div id="changesList"></div>
@@ -316,7 +317,7 @@ const COUNTRIES=['ישראל','המנדט הבריטי',"האימפריה העו
 const MATERIALS=['כסף','זהב','נחושת','ניקל','ברונזה','אלומיניום','מתכת מעורבת'];
 let coins=[],comments={},favorites=new Set(JSON.parse(localStorage.getItem('coinFavorites')||'[]'));
 let selCountries=new Set(),selMaterials=new Set(),favoriteOnly=false,view=localStorage.getItem('coinView')||'grid';
-let editId=null,existImgs=[],newFiles=[],aiFiles=[],toastTimer,lastIdentification=null,adminToken=localStorage.getItem('coinAdminToken')||'',isAdmin=false;
+let editId=null,existImgs=[],newFiles=[],aiFiles=[],toastTimer,lastIdentification=null,bulkPriceRunning=false,adminToken=localStorage.getItem('coinAdminToken')||'',isAdmin=false;
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch]));
 
@@ -429,7 +430,7 @@ function closeSimpleOverlay(id){$(id).classList.remove('open');unlockBodyLater()
 function simpleOverlayClick(e,id){if(e.target===$(id))closeSimpleOverlay(id)}
 async function loginAdmin(){const password=$('adminPassword').value;if(!password)return toast('צריך להזין סיסמה');const btn=$('loginBtn');setBusy(btn,'נכנס…');try{const r=await fetch(`${API}/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});if(!r.ok)throw Error();adminToken=(await r.json()).token;localStorage.setItem('coinAdminToken',adminToken);setAdmin(true);closeSimpleOverlay('loginOverlay');toast('נכנסת כמנהל')}catch{toast('הסיסמה לא נכונה')}finally{clearBusy(btn,'כניסה')}}
 async function openChanges(){$('changesOverlay').classList.add('open');$('numistaKey').value=localStorage.getItem('numistaApiKey')||'';$('changesList').innerHTML='<div class="empty">טוען שינויים…</div>';lockBody();try{const r=await fetch(`${API}/changes`,{headers:authHeaders()});if(!r.ok)throw Error();const rows=await r.json();$('changesList').innerHTML=rows.length?rows.map(changeHtml).join(''):'<div class="empty">אין שינויים עדיין</div>'}catch{$('changesList').innerHTML='<div class="empty">לא הצלחנו לטעון את היומן</div>'}}
-function saveNumistaKey(){const key=$('numistaKey').value.trim();if(!key)return toast('צריך להדביק מפתח חדש');localStorage.setItem('numistaApiKey',key);$('numistaKey').value=key;toast('מפתח Numista נשמר רק במכשיר הזה')}
+function saveNumistaKey(){const key=$('numistaKey').value.trim();if(!key)return toast('צריך להדביק את המפתח פעם אחת');localStorage.setItem('numistaApiKey',key);toast('המפתח נשמר — לא תצטרך להזין אותו שוב')}
 function changeHtml(c){const actions={public_update:'עדכון ציבורי',comment_added:'נוספה הערה'};const date=c.timestamp?new Date(c.timestamp).toLocaleString('he-IL'):'';return `<div class="change-item"><b>${esc(c.coin_name||'מטבע')} · ${esc(actions[c.action]||c.action)}</b>${c.field&&c.field!=='comments'?`<span>${esc(c.field)}: ${esc(c.old_value||'—')} ← ${esc(c.new_value||'—')}</span>`:`<span>${esc(c.new_value||'')}</span>`}<div class="change-time">${esc(date)}</div></div>`}
 function detailCommentsHtml(id){const list=comments[String(id)]||[];return list.map(c=>`<div class="comment-item">${esc(c.text||c)}${isAdmin&&c.id?`<button class="comment-del" onclick="deleteDetailComment('${esc(id)}','${esc(c.id)}')">✕</button>`:''}</div>`).join('')||'<div style="font-size:11px;color:#8d8477;margin-bottom:7px">אין הערות עדיין</div>'}
 function refreshDetailComments(id){const box=$('detailCommentsList');if(box)box.innerHTML=detailCommentsHtml(id);const count=$('detailCommentCount');if(count)count.textContent=(comments[String(id)]||[]).length?`(${comments[String(id)].length})`:'';render()}
@@ -448,10 +449,10 @@ async function savePublicUpdate(id){
   }
 }
 function aiMultiPreview(input){aiFiles=Array.from(input.files);input.value='';$('aiMultiPreview').innerHTML=aiFiles.map(f=>`<img src="${URL.createObjectURL(f)}" alt="תמונה לזיהוי">`).join('')}
-async function identifyCoin(){if(!isAdmin)return openLogin();if(!aiFiles.length)return toast('צריך לבחור לפחות תמונה אחת');const btn=$('identifyBtn');setBusy(btn,'מזהה את המטבע…');showActionLoader('מזהה את המטבע…','ה־AI בוחן את התמונות ומחפש פרטים');try{const fd=new FormData();fd.append('front',aiFiles[0]);if(aiFiles[1])fd.append('back',aiFiles[1]);const r=await fetch(`${API}/identify`,{method:'POST',headers:authHeaders(),body:fd});const d=await r.json();if(d.error)throw Error();lastIdentification=d;$('fName').value=d.name||'';$('fPrice').value=d.price||'';$('fYear').value=d.year||'';if(COUNTRIES.includes(d.country))$('fCountry').value=d.country;if(MATERIALS.includes(d.material))$('fMaterial').value=d.material;const res=$('aiResult');res.style.display='block';res.innerHTML=`זוהה: <b>${esc(d.name)}</b> · ${esc(d.country)} · ${esc(d.year)}<div id="numistaIdentifyResult"></div>`;newFiles=[...aiFiles];renderPreview();const key=localStorage.getItem('numistaApiKey');if(key){setActionLoaderText('בודק מחירי שוק ב־Numista…');await lookupNumista({name:d.name,country:d.country,year:d.year,grade:d.grade},'numistaIdentifyResult')}else res.innerHTML+=`<div class="numista-result">כדי לקבל מחיר מדויק יותר, שמור מפתח Numista בתפריט המנהל.</div>`;toast('המטבע זוהה בהצלחה')}catch(e){toast(e.message||'הזיהוי לא הצליח, אפשר למלא ידנית')}finally{hideActionLoader();clearBusy(btn,'✦ זהה את המטבע')}}
+async function identifyCoin(){if(!isAdmin)return openLogin();if(!aiFiles.length)return toast('צריך לבחור לפחות תמונה אחת');const btn=$('identifyBtn');setBusy(btn,'מזהה את המטבע…');showActionLoader('מזהה את המטבע…','ה־AI בוחן את התמונות ומחפש פרטים');try{const fd=new FormData();fd.append('front',aiFiles[0]);if(aiFiles[1])fd.append('back',aiFiles[1]);const r=await fetch(`${API}/identify`,{method:'POST',headers:authHeaders(),body:fd});const d=await r.json();if(d.error)throw Error();lastIdentification=d;$('fName').value=d.name||'';$('fPrice').value=d.price||'';$('fYear').value=d.year||'';if(COUNTRIES.includes(d.country))$('fCountry').value=d.country;if(MATERIALS.includes(d.material))$('fMaterial').value=d.material;const res=$('aiResult');res.style.display='block';res.innerHTML=`זוהה: <b>${esc(d.name)}</b> · ${esc(d.country)} · ${esc(d.year)}<div id="numistaIdentifyResult"></div>`;newFiles=[...aiFiles];renderPreview();setActionLoaderText('בודק מחירי שוק ב־Numista…');await lookupNumista({name:d.name,country:d.country,year:d.year,grade:d.grade},'numistaIdentifyResult');toast('המטבע זוהה בהצלחה')}catch(e){toast(e.message||'הזיהוי לא הצליח, אפשר למלא ידנית')}finally{hideActionLoader();clearBusy(btn,'✦ זהה את המטבע')}}
 const GRADE_HE={g:'גרוע',vg:'טוב',f:'טוב מאוד',vf:'טוב מאוד+',xf:'מצוין',au:'כמעט לא היה בשימוש',unc:'לא היה בשימוש'};
 async function lookupNumista(data,targetId){
-  const key=localStorage.getItem('numistaApiKey');if(!key)throw Error('צריך לשמור מפתח Numista בתפריט המנהל');
+  const key=localStorage.getItem('numistaApiKey');if(!key)throw Error('צריך לשמור את מפתח Numista פעם אחת בתפריט המנהל');
   const target=$(targetId);if(target)target.innerHTML='<div class="numista-result">בודק מחירים…</div>';
   const r=await fetch(`${API}/numista/estimate`,{method:'POST',headers:authHeaders({'Content-Type':'application/json','X-Numista-Key':key}),body:JSON.stringify(data)});
   const d=await r.json();if(!r.ok){const messages={401:'מפתח Numista לא תקין',404:'לא נמצא מחיר לשנה הזאת',429:'נגמרה מכסת הבדיקות החודשית'};throw Error(messages[r.status]||'בדיקת המחיר נכשלה')}
@@ -459,6 +460,23 @@ async function lookupNumista(data,targetId){
   return d;
 }
 async function lookupExistingPrice(id){const c=coins.find(x=>String(x.id)===String(id));if(!c)return;const target=$('detailNumistaResult');try{const d=await lookupNumista({name:c.name,country:c.country,year:c.year,grade:'vf'},'detailNumistaResult');target.querySelector('button').onclick=()=>{const input=$('publicPrice');if(input)input.value=d.price;toast('המחיר הועתק לשדה — לחץ שמירת השינוי')}}catch(e){target.innerHTML=`<div class="numista-result">${esc(e.message)}</div>`}}
+async function refreshAllPrices(){
+  if(bulkPriceRunning)return;
+  if(!confirm(`לעדכן אוטומטית מחירים לכל ${coins.length} המטבעות? מטבע שלא תימצא לו התאמה מדויקת יישאר ללא שינוי.`))return;
+  bulkPriceRunning=true;const btn=$('refreshAllPricesBtn'),status=$('bulkPriceStatus');setBusy(btn,'מעדכן…');
+  let updated=0,skipped=0;
+  for(let i=0;i<coins.length;i++){
+    const coin=coins[i];status.innerHTML=`<div class="numista-result">בודק ${i+1} מתוך ${coins.length}: <b>${esc(coin.name)}</b><br>עודכנו ${updated} · דולגו ${skipped}</div>`;
+    try{
+      const d=await lookupNumista({name:coin.name,country:coin.country,year:coin.year,grade:'vf'},null);
+      const r=await fetch(`${API}/coins/${coin.id}`,{method:'PUT',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({price:d.price})});
+      if(!r.ok)throw Error();coin.price=d.price;updated++;render();
+    }catch{skipped++}
+    await new Promise(resolve=>setTimeout(resolve,180));
+  }
+  localStorage.setItem('coinCache',JSON.stringify(coins));bulkPriceRunning=false;clearBusy(btn,'↻ עדכון כל המחירים');
+  status.innerHTML=`<div class="numista-result"><b>העדכון הסתיים</b><br>עודכנו ${updated} מטבעות · ${skipped} נשארו ללא שינוי.</div>`;toast('עדכון המחירים הסתיים');
+}
 async function uploadFile(f){const fd=new FormData();fd.append('file',f);const r=await fetch(`${API}/upload`,{method:'POST',headers:authHeaders(),body:fd});if(!r.ok)throw Error();return (await r.json()).url}
 async function saveCoin(){
   if(!isAdmin)return openLogin();
